@@ -1,0 +1,16 @@
+[project]
+name = "resto-replenishment-expert"
+version = "0.1.0"
+description = "备货专家技能包 Demo：模拟取数 CLI、合成数据生成器与分层评测（个人作品｜非官方｜合成数据）"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

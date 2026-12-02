@@ -1,0 +1,33 @@
+# 内部输入文档，不进版本库
+docs/internal/
+
+# 密钥：只放在本地 .env
+.env
+.env.*
+
+# Python 虚拟环境与缓存
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# 原始执行轨迹：脱敏后再放入 evals/reports/ 提交
+evals/reports/raw/
+
+# 生成的大文件：演示录屏等（合成数据的提交范围在方案设计中确定）
+*.mp4
+*.mov
+
+# Claude Code 个人本地设置
+.claude/settings.local.json
+
+# 系统文件
+.DS_Store
