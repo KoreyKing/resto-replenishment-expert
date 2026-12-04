@@ -1,7 +1,7 @@
 [project]
 name = "resto-replenishment-expert"
 version = "0.1.0"
-description = "备货专家技能包 Demo：模拟取数 CLI、合成数据生成器与分层评测（个人作品｜非官方｜合成数据）"
+description = "备货专家技能包 Demo：本地模拟连接器、合成数据生成器与四关评测（个人作品｜非官方｜合成数据）"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []

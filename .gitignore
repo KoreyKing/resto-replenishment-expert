@@ -22,7 +22,14 @@ dist/
 # 原始执行轨迹：脱敏后再放入 evals/reports/ 提交
 evals/reports/raw/
 
-# 生成的大文件：演示录屏等（合成数据的提交范围在方案设计中确定）
+# 运行时数据：SQLite 库、参数文件、运行记录和导出物
+data/runtime/
+
+# 合成数据：按种子可重新生成，不进版本库
+data/synthetic/*
+!data/synthetic/.gitkeep
+
+# 演示录屏
 *.mp4
 *.mov
 

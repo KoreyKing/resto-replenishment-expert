@@ -4,6 +4,7 @@
 对外禁用词表放在不进版本库的 docs/internal/ 下，只在本地存在时检查。
 """
 
+import getpass
 import json
 import re
 import subprocess
@@ -14,11 +15,13 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 KIT = ROOT / "kit" / "resto-replenishment-expert"
 KIT_ID = "resto-replenishment-expert"
-SKILL_IDS = {"demand-forecast", "replenishment-plan", "stockout-guard", "replenishment-review"}
+SKILL_IDS = {"replenishment-plan", "stockout-guard", "replenishment-review"}
 FRONTMATTER_KEYS = {"name", "description"}
 PUBLIC_STATEMENT = "个人作品｜非官方｜合成数据"
+SETTINGS = ROOT / ".claude" / "settings.json"
+EXECUTE_TOOL = "mcp__resto__execute_dish_status"
 
-# 参照对象的品牌名：只能出现在说明文字里，不能用作 ID、命令名、渠道标识或目录名
+# 参照对象的品牌名：只能出现在说明文字里，不能用作 ID、MCP 工具名、渠道标识或目录名
 BRAND_TOKENS = [
     "qwen", "qianwen", "taobao", "shangou", "alibaba", "aliyun", "keruyun", "meituan",
     "千问", "淘宝", "闪购", "阿里", "客如云", "美团",
@@ -36,7 +39,8 @@ def publishable_files() -> list[Path]:
         ["git", "ls-files", "-co", "--exclude-standard", "-z"],
         cwd=ROOT, check=True, capture_output=True,
     ).stdout.decode("utf-8")
-    return [ROOT / p for p in out.split("\0") if p]
+    # 已从工作区删除、尚未暂存删除的跟踪文件不会进入下一次提交，不在扫描范围内
+    return [ROOT / p for p in out.split("\0") if p and (ROOT / p).is_file()]
 
 
 def read_text(path: Path) -> str | None:
@@ -59,7 +63,11 @@ def parse_frontmatter(skill_md: Path) -> dict[str, str]:
     return fields
 
 
-def test_manifest_declares_identity_and_four_skills():
+def permission_rules() -> dict[str, list[str]]:
+    return json.loads(SETTINGS.read_text(encoding="utf-8"))["permissions"]
+
+
+def test_manifest_declares_identity_and_three_skills():
     manifest = json.loads((KIT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
     assert manifest["name"] == KIT_ID
     assert manifest["displayName"] == "备货专家"
@@ -83,7 +91,7 @@ def test_skill_frontmatter_uses_portable_fields_only():
 
 
 def test_brand_names_not_used_as_identifiers():
-    identifiers = [KIT_ID, *SKILL_IDS]
+    identifiers = [KIT_ID, *SKILL_IDS, *(r for rules in permission_rules().values() for r in rules)]
     for f in publishable_files():
         identifiers.extend(f.relative_to(ROOT).parts)
     hits = [i for i in identifiers for t in BRAND_TOKENS if t in i.lower()]
@@ -91,6 +99,8 @@ def test_brand_names_not_used_as_identifiers():
 
 
 def test_no_contact_info_or_local_home_paths():
+    # 本机用户名在运行时读取，不写进仓库；用于发现非路径形式的用户名泄漏（例如脱敏遗漏的轨迹）
+    user = getpass.getuser().lower()
     problems = []
     for f in publishable_files():
         if f == Path(__file__).resolve():
@@ -101,12 +111,23 @@ def test_no_contact_info_or_local_home_paths():
         for label, rx in [("邮箱", EMAIL_RE), ("手机号", CN_MOBILE_RE), ("本机路径", LOCAL_HOME_PATH_RE)]:
             if rx.search(text):
                 problems.append(f"{f.relative_to(ROOT)}：{label}")
+        if len(user) >= 3 and user in text.lower():
+            problems.append(f"{f.relative_to(ROOT)}：本机用户名")
     assert not problems, problems
 
 
 def test_public_docs_carry_statement():
-    for f in [ROOT / "README.md", KIT / "README.md"]:
+    html = [f for f in publishable_files() if f.suffix == ".html"]
+    for f in [ROOT / "README.md", KIT / "README.md", *html]:
         assert PUBLIC_STATEMENT in f.read_text(encoding="utf-8"), f"{f.relative_to(ROOT)} 缺少对外声明"
+
+
+def test_write_tool_requires_approval_every_time():
+    rules = permission_rules()
+    assert EXECUTE_TOOL in rules.get("ask", []), "执行工具应配置在 permissions.ask 中"
+    server = EXECUTE_TOOL.rsplit("__", 1)[0]
+    loose = [r for r in rules.get("allow", []) if "execute" in r or r in (server, f"{server}__*")]
+    assert not loose, f"allow 中的规则会放行写操作：{loose}"
 
 
 def test_publishable_files_exclude_internal_terms():
@@ -134,6 +155,6 @@ def test_agent_rules_have_single_source():
 
 
 def test_internal_docs_and_env_are_ignored():
-    for p in ["docs/internal/01_项目简报.md", ".env", "evals/reports/raw/x.jsonl"]:
+    for p in ["docs/internal/01_项目简报.md", ".env", "evals/reports/raw/x.jsonl", "data/runtime/resto.db"]:
         r = subprocess.run(["git", "check-ignore", "-q", p], cwd=ROOT)
         assert r.returncode == 0, f"{p} 没有被 .gitignore 忽略"

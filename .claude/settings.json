@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__resto__get_store_menu",
+      "mcp__resto__get_ingredient_stock",
+      "mcp__resto__get_promotions",
+      "mcp__resto__get_dish_status",
+      "mcp__resto__preview_dish_status"
+    ],
+    "ask": [
+      "mcp__resto__execute_dish_status"
+    ]
+  }
+}

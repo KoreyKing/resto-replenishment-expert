@@ -2,10 +2,9 @@
   "name": "resto-replenishment-expert",
   "displayName": "备货专家",
   "version": "0.1.0",
-  "description": "为外卖占比高的连锁门店，用需求预测生成次日要货单；原料不足时，联动外卖菜品限量或沽清；并复盘要货偏差。个人作品｜非官方｜合成数据。",
+  "description": "为外卖占比高的连锁门店，用需求预测生成次日要货单；原料不足时，联动外卖菜品限量或沽清；次日复盘要货偏差。个人作品｜非官方｜合成数据。",
   "keywords": ["餐饮", "外卖", "备货", "要货", "沽清", "需求预测"],
   "skills": [
-    "./skills/demand-forecast",
     "./skills/replenishment-plan",
     "./skills/stockout-guard",
     "./skills/replenishment-review"
