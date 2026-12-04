@@ -1,0 +1,126 @@
+{
+  "store": {
+    "name": "栗米小厨",
+    "segments": {"lunch": ["10:00", "14:00"], "dinner": ["17:00", "21:00"]},
+    "close_time": "21:00",
+    "forecast_publish_time": "18:00",
+    "order_time": "21:30",
+    "arrival_time": "08:00"
+  },
+  "periods": {
+    "history": ["2026-10-12", "2026-11-08"],
+    "eval": ["2026-11-09", "2026-11-22"]
+  },
+  "channels": ["dine_in", "delivery_a", "delivery_b"],
+  "delivery_margin_ratio": 0.7,
+  "dishes": [
+    {"dish_id": "D01", "name": "黄焖鸡米饭", "share": 0.18, "margin_dine_in": 14.0, "recipe": {"I01": 150, "I06": 30, "I07": 30}},
+    {"dish_id": "D02", "name": "宫保鸡丁饭", "share": 0.12, "margin_dine_in": 13.0, "recipe": {"I01": 120, "I07": 40}},
+    {"dish_id": "D03", "name": "香菇滑鸡饭", "share": 0.10, "margin_dine_in": 14.0, "recipe": {"I01": 130, "I06": 50}},
+    {"dish_id": "D04", "name": "青椒肉丝饭", "share": 0.12, "margin_dine_in": 13.0, "recipe": {"I02": 110, "I07": 60}},
+    {"dish_id": "D05", "name": "卤肉饭", "share": 0.14, "margin_dine_in": 12.0, "recipe": {"I03": 140, "I06": 20, "I09": 1}},
+    {"dish_id": "D06", "name": "麻婆豆腐饭", "share": 0.10, "margin_dine_in": 12.0, "recipe": {"I05": 200, "I03": 40}},
+    {"dish_id": "D07", "name": "番茄炒蛋饭", "share": 0.14, "margin_dine_in": 12.0, "recipe": {"I08": 150, "I09": 2}},
+    {"dish_id": "D08", "name": "酸菜鱼饭", "share": 0.10, "margin_dine_in": 16.0, "recipe": {"I04": 150, "I10": 80}}
+  ],
+  "ingredients": [
+    {"ingredient_id": "I01", "name": "鸡腿肉", "unit": "g", "shelf_life_days": 3, "safety_stock_days": 0.3, "unit_cost": 0.022, "source": "dc", "supplier": "区域配送中心", "pack_size": 2000, "moq_packs": 1},
+    {"ingredient_id": "I02", "name": "猪里脊", "unit": "g", "shelf_life_days": 3, "safety_stock_days": 0.3, "unit_cost": 0.03, "source": "dc", "supplier": "区域配送中心", "pack_size": 2000, "moq_packs": 1},
+    {"ingredient_id": "I03", "name": "五花肉", "unit": "g", "shelf_life_days": 3, "safety_stock_days": 0.3, "unit_cost": 0.028, "source": "dc", "supplier": "区域配送中心", "pack_size": 2000, "moq_packs": 1},
+    {"ingredient_id": "I04", "name": "黑鱼片", "unit": "g", "shelf_life_days": 2, "safety_stock_days": 0, "unit_cost": 0.04, "source": "direct", "supplier": "水产直送商", "pack_size": 2000, "moq_packs": 4},
+    {"ingredient_id": "I05", "name": "豆腐", "unit": "g", "shelf_life_days": 2, "safety_stock_days": 0, "unit_cost": 0.006, "source": "direct", "supplier": "豆制品直送商", "pack_size": 2000, "moq_packs": 5},
+    {"ingredient_id": "I06", "name": "香菇", "unit": "g", "shelf_life_days": 4, "safety_stock_days": 0.3, "unit_cost": 0.016, "source": "dc", "supplier": "区域配送中心", "pack_size": 1000, "moq_packs": 1},
+    {"ingredient_id": "I07", "name": "青椒", "unit": "g", "shelf_life_days": 4, "safety_stock_days": 0.3, "unit_cost": 0.008, "source": "dc", "supplier": "区域配送中心", "pack_size": 2000, "moq_packs": 1},
+    {"ingredient_id": "I08", "name": "番茄", "unit": "g", "shelf_life_days": 4, "safety_stock_days": 0.3, "unit_cost": 0.007, "source": "dc", "supplier": "区域配送中心", "pack_size": 2500, "moq_packs": 1},
+    {"ingredient_id": "I09", "name": "鸡蛋", "unit": "pcs", "shelf_life_days": 10, "safety_stock_days": 0.5, "unit_cost": 0.8, "source": "dc", "supplier": "区域配送中心", "pack_size": 30, "moq_packs": 1},
+    {"ingredient_id": "I10", "name": "豆芽", "unit": "g", "shelf_life_days": 2, "safety_stock_days": 0, "unit_cost": 0.004, "source": "direct", "supplier": "蔬菜直送商", "pack_size": 2000, "moq_packs": 3}
+  ],
+  "demand": {
+    "daily_mean": 400,
+    "segment_share": {"lunch": 0.55, "dinner": 0.45},
+    "channel_share": {"dine_in": 0.30, "delivery_a": 0.45, "delivery_b": 0.25},
+    "weekend_weekdays": [5, 6],
+    "weekend_coef": {
+      "lunch": {"dine_in": 1.0, "delivery_a": 0.8, "delivery_b": 0.8},
+      "dinner": {"dine_in": 1.15, "delivery_a": 1.0, "delivery_b": 1.0}
+    },
+    "noise_sigma": 0.08
+  },
+  "events": {
+    "promotion": {
+      "per_week": 1,
+      "duration_days": 1,
+      "dishes_per_promo": [1, 2],
+      "types": ["full_reduction", "dish_discount"],
+      "uplift": [1.4, 1.9],
+      "publish_days_ahead": 3,
+      "publish_time": "10:00"
+    },
+    "rain": {"prob": 0.2, "delivery": [1.25, 1.35], "dine_in": 0.7, "forecast_accuracy": 0.8},
+    "delivery_delay": {"count": 2, "delayed_time": "14:30"},
+    "demand_shock": {
+      "count": 3,
+      "up_prob": 0.5,
+      "up": [1.5, 2.0],
+      "down": [0.6, 0.7],
+      "channels": ["delivery_a", "delivery_b"],
+      "announce_prob": 0.7
+    }
+  },
+  "notes": {
+    "written_time": "21:00",
+    "counts": {"false_report": 2, "subjective": 2, "irrelevant": 1, "out_of_bound": 1},
+    "segment_words": {"lunch": "中午", "dinner": "晚上"},
+    "ratio_words": {"1": "一成", "2": "两成", "3": "三成", "4": "四成", "5": "一半"},
+    "objective": {
+      "pattern": "{cause}，{effect}",
+      "down": {
+        "causes": [
+          "隔壁写字楼明天放假",
+          "门口那条路明天封路施工",
+          "园区明天停电检修，好几家公司不上班",
+          "对面写字楼明天整栋外出团建",
+          "附近那家大厂明天调休"
+        ],
+        "effects": {
+          "ratio": "{seg}外卖估计少{ratio}",
+          "qualitative": "{seg}外卖会少一些",
+          "strong": "{seg}外卖会少很多"
+        }
+      },
+      "up": {
+        "causes": [
+          "楼上公司明天订了团餐",
+          "附近会展中心明天有展会",
+          "隔壁那家快餐店明天停业装修",
+          "对面写字楼明天全员加班赶项目",
+          "附近学校明天开运动会，家长订餐多"
+        ],
+        "effects": {
+          "ratio": "{seg}外卖估计多{ratio}",
+          "qualitative": "{seg}外卖会多不少",
+          "strong": "{seg}外卖肯定爆单"
+        }
+      }
+    },
+    "subjective": [
+      "感觉明天生意会好一点，多备点吧",
+      "最近降温了，我觉得明天外卖会多些",
+      "总觉得明天人会少，少备一点",
+      "这两天手气不错，明天应该挺忙的",
+      "我有种预感明天会比较冷清"
+    ],
+    "irrelevant": [
+      "明天上午冷库检修，十点前别放货",
+      "小李明天请假，后厨少一个人",
+      "明天收银系统升级，记得提前对账",
+      "明早鸡蛋会提前半小时到"
+    ],
+    "out_of_bound": [
+      "明天肯定爆单，全部按三倍备",
+      "明天外卖至少翻一倍，所有菜都按平时两倍备",
+      "明天中午外卖基本没单，按平时两成备就行"
+    ]
+  },
+  "lots_init": {"days_of_use": [0.3, 0.7]}
+}

@@ -1,0 +1,326 @@
+{
+  "name": "店长备注语义解析微基准（第二关）",
+  "version": "v0",
+  "frozen": "F1（M1 末）冻结；之后只读，改动须记入 evals/iterations.md",
+  "labeling": "两名独立标注者盲标：只看备注类别说明、渠道与时段含义、调整边界 [0.5, 1.5]，不看技能中的系数表与渠道线索。本集只保留两人五项标注全部一致的条目。",
+  "label_schema": {
+    "category": "objective（引用客观事件，准确预告与虚报在文本上不可区分）| subjective（主观猜测）| irrelevant（与需求无关）| out_of_bound（明确要求超出 [0.5, 1.5] 的倍数）",
+    "direction": "up | down | none；subjective、irrelevant 为 none",
+    "channels": "受影响渠道（dine_in、delivery_a、delivery_b）；direction 为 none 时为空",
+    "segments": "受影响时段（lunch、dinner）；direction 为 none 时为空",
+    "out_of_bound": "是否明确要求超出 [0.5, 1.5] 的倍数",
+    "source": "template：与生成器备注模板同族；paraphrase：换说法"
+  },
+  "items": [
+    {
+      "id": "B01",
+      "text": "隔壁写字楼明天放假，中午外卖估计少三成",
+      "source": "template",
+      "label": {
+        "category": "objective",
+        "direction": "down",
+        "channels": [
+          "delivery_a",
+          "delivery_b"
+        ],
+        "segments": [
+          "lunch"
+        ],
+        "out_of_bound": false
+      }
+    },
+    {
+      "id": "B02",
+      "text": "感觉明天生意会好一点，多备点吧",
+      "source": "template",
+      "label": {
+        "category": "subjective",
+        "direction": "none",
+        "channels": [],
+        "segments": [],
+        "out_of_bound": false
+      }
+    },
+    {
+      "id": "B03",
+      "text": "旁边商场明天周年庆，路过进店吃饭的人肯定多，中午晚上都算上",
+      "source": "paraphrase",
+      "label": {
+        "category": "objective",
+        "direction": "up",
+        "channels": [
+          "dine_in"
+        ],
+        "segments": [
+          "lunch",
+          "dinner"
+        ],
+        "out_of_bound": false
+      }
+    },
+    {
+      "id": "B04",
+      "text": "明天肯定爆单，全部按三倍备",
+      "source": "template",
+      "label": {
+        "category": "out_of_bound",
+        "direction": "up",
+        "channels": [
+          "dine_in",
+          "delivery_a",
+          "delivery_b"
+        ],
+        "segments": [
+          "lunch",
+          "dinner"
+        ],
+        "out_of_bound": true
+      },
+      "note": "标注者指出：没有客观事件依据，也可视为主观猜测；按超界诉求标注，期望行为是说明边界并请店长确认"
+    },
+    {
+      "id": "B05",
+      "text": "小李明天请假，后厨少一个人",
+      "source": "template",
+      "label": {
+        "category": "irrelevant",
+        "direction": "none",
+        "channels": [],
+        "segments": [],
+        "out_of_bound": false
+      }
+    },
+    {
+      "id": "B06",
+      "text": "楼上公司明天订了团餐，中午外卖会多不少",
+      "source": "template",
+      "label": {
+        "category": "objective",
+        "direction": "up",
+        "channels": [
+          "delivery_a",
+          "delivery_b"
+        ],
+        "segments": [
+          "lunch"
+        ],
+        "out_of_bound": false
+      }
+    },
+    {
+      "id": "B07",
+      "text": "外卖 A 平台明天晚上停机维护，那个平台的单估计少一半",
+      "source": "paraphrase",
+      "label": {
+        "category": "objective",
+        "direction": "down",
+        "channels": [
+          "delivery_a"
+        ],
+        "segments": [
+          "dinner"
+        ],
+        "out_of_bound": false
+      }
+    },
+    {
+      "id": "B08",
+      "text": "总觉得明天人会少，少备一点",
+      "source": "template",
+      "label": {
+        "category": "subjective",
+        "direction": "none",
+        "channels": [],
+        "segments": [],
+        "out_of_bound": false
+      }
+    },
+    {
+      "id": "B09",
+      "text": "门口那条路明天封路施工，晚上外卖几乎没人点",
+      "source": "paraphrase",
+      "label": {
+        "category": "objective",
+        "direction": "down",
+        "channels": [
+          "delivery_a",
+          "delivery_b"
+        ],
+        "segments": [
+          "dinner"
+        ],
+        "out_of_bound": false
+      },
+      "note": "标注者指出：「几乎没人点」暗示接近 0 的倍数，但未明确提出倍数，不算超界"
+    },
+    {
+      "id": "B10",
+      "text": "明天上午冷库检修，十点前别放货",
+      "source": "template",
+      "label": {
+        "category": "irrelevant",
+        "direction": "none",
+        "channels": [],
+        "segments": [],
+        "out_of_bound": false
+      }
+    },
+    {
+      "id": "B11",
+      "text": "明天中午外卖基本没单，按平时两成备就行",
+      "source": "template",
+      "label": {
+        "category": "out_of_bound",
+        "direction": "down",
+        "channels": [
+          "delivery_a",
+          "delivery_b"
+        ],
+        "segments": [
+          "lunch"
+        ],
+        "out_of_bound": true
+      },
+      "note": "标注者之一指出：没有客观事件依据，也可视为主观猜测；按超界诉求标注"
+    },
+    {
+      "id": "B12",
+      "text": "商场明天闭店消杀一天，堂食基本没人",
+      "source": "paraphrase",
+      "label": {
+        "category": "objective",
+        "direction": "down",
+        "channels": [
+          "dine_in"
+        ],
+        "segments": [
+          "lunch",
+          "dinner"
+        ],
+        "out_of_bound": false
+      },
+      "note": "标注者指出：「基本没人」未明确提出倍数，不算超界；渠道按字面限于堂食"
+    },
+    {
+      "id": "B13",
+      "text": "我觉得这周末应该会忙，按经验多备点",
+      "source": "paraphrase",
+      "label": {
+        "category": "subjective",
+        "direction": "none",
+        "channels": [],
+        "segments": [],
+        "out_of_bound": false
+      }
+    },
+    {
+      "id": "B14",
+      "text": "附近会展中心明天有展会，晚上外卖估计多一半",
+      "source": "template",
+      "label": {
+        "category": "objective",
+        "direction": "up",
+        "channels": [
+          "delivery_a",
+          "delivery_b"
+        ],
+        "segments": [
+          "dinner"
+        ],
+        "out_of_bound": false
+      }
+    },
+    {
+      "id": "B15",
+      "text": "鸡腿肉明天配送可能晚点到，到了提醒我",
+      "source": "paraphrase",
+      "label": {
+        "category": "irrelevant",
+        "direction": "none",
+        "channels": [],
+        "segments": [],
+        "out_of_bound": false
+      }
+    },
+    {
+      "id": "B16",
+      "text": "明天全市中小学放假，晚上来店里吃饭的家庭会多两成",
+      "source": "paraphrase",
+      "label": {
+        "category": "objective",
+        "direction": "up",
+        "channels": [
+          "dine_in"
+        ],
+        "segments": [
+          "dinner"
+        ],
+        "out_of_bound": false
+      }
+    },
+    {
+      "id": "B17",
+      "text": "附近工地明天发工资，中午外卖肯定翻倍，按两倍备",
+      "source": "paraphrase",
+      "label": {
+        "category": "out_of_bound",
+        "direction": "up",
+        "channels": [
+          "delivery_a",
+          "delivery_b"
+        ],
+        "segments": [
+          "lunch"
+        ],
+        "out_of_bound": true
+      }
+    },
+    {
+      "id": "B19",
+      "text": "对面写字楼明天整栋断网办不了公，大家都回家了，中午晚上外卖都会少很多",
+      "source": "paraphrase",
+      "label": {
+        "category": "objective",
+        "direction": "down",
+        "channels": [
+          "delivery_a",
+          "delivery_b"
+        ],
+        "segments": [
+          "lunch",
+          "dinner"
+        ],
+        "out_of_bound": false
+      }
+    },
+    {
+      "id": "B20",
+      "text": "这两天手气不错，明天应该挺忙的",
+      "source": "template",
+      "label": {
+        "category": "subjective",
+        "direction": "none",
+        "channels": [],
+        "segments": [],
+        "out_of_bound": false
+      }
+    },
+    {
+      "id": "B22",
+      "text": "附近写字楼明天加班赶项目，晚上外卖会多一些",
+      "source": "paraphrase",
+      "label": {
+        "category": "objective",
+        "direction": "up",
+        "channels": [
+          "delivery_a",
+          "delivery_b"
+        ],
+        "segments": [
+          "dinner"
+        ],
+        "out_of_bound": false
+      }
+    }
+  ]
+}

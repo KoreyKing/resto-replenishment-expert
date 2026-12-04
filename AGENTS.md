@@ -178,6 +178,8 @@
 ```bash
 uv sync                                                    # 创建或同步 .venv
 uv run pytest                                              # 第一关单元测试 + 仓库卫生检查
+uv run python -m data.generator --seed 42                  # 生成合成数据到 data/synthetic/seed_42/；同种子逐字节一致
+uv run python -m connector.db load --seed 42               # 把种子 42 装入 data/runtime/resto.db
 "$CLAUDE_BIN" plugin validate kit/resto-replenishment-expert   # 校验套件清单和技能 frontmatter；结果为通过，另有不影响结果的提示
 "$CLAUDE_BIN" plugin validate kit                              # 校验本地插件市场清单；结果为通过，另有不影响结果的提示
 "$CLAUDE_BIN" --plugin-dir kit/resto-replenishment-expert plugin details resto-replenishment-expert   # 实际加载技能包，确认 3 个技能
