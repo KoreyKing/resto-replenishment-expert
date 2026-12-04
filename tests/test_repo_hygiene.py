@@ -78,6 +78,13 @@ def test_manifest_declares_identity_and_three_skills():
         assert (KIT / p / "SKILL.md").is_file(), f"清单中的技能路径不存在：{p}"
 
 
+def test_local_marketplace_lists_the_kit():
+    """交互宿主按 resto-replenishment-expert@resto-kit 安装套件，市场清单须指向套件目录。"""
+    market = json.loads((KIT.parent / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+    assert market["name"] == "resto-kit"
+    assert [(p["name"], p["source"]) for p in market["plugins"]] == [(KIT_ID, f"./{KIT.name}")]
+
+
 def test_skill_frontmatter_uses_portable_fields_only():
     skill_dirs = {p.parent for p in (KIT / "skills").glob("*/SKILL.md")}
     assert {d.name for d in skill_dirs} == SKILL_IDS

@@ -1,0 +1,1 @@
+{"mcpServers": {"resto": {"command": "uv", "args": ["run", "--quiet", "python", "-m", "connector.server"]}}}

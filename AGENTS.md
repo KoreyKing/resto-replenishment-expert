@@ -43,6 +43,7 @@
 | `docs/internal/对外禁用词.txt` | 不得出现在对外文件中的内部细节，由仓库卫生检查读取（见决策 0003） |
 | `docs/decisions/` | 本仓库的决策记录 |
 | `docs/design/方案设计.md`《方案设计》 | 正式方案设计，开发的直接依据（决策 0005） |
+| `docs/开发计划.md`《开发计划》 | 里程碑、闸门、冻结点和进度状态；执行顺序以它为准，契约与公式以《方案设计》为准 |
 
 - 01 的「决策记录」和「边界与红线」是最高约束。
 - 01、02、03 自 2026-12-02 起冻结为输入快照，正文不再修订（决策 0004）。决策记录经作者确认后，可以细化或修订 01、03 的内容，两者不一致时以决策记录为准；决策记录之间不一致时，以编号较大的为准。
@@ -59,11 +60,13 @@
 | `README.md` | 对外说明：是什么、非官方与合成数据声明、运行方法、评测结果 |
 | `.gitignore` | 忽略内部文档、密钥、虚拟环境、缓存、运行时数据、可重新生成的合成数据和原始执行轨迹 |
 | `pyproject.toml`、`uv.lock`、`.python-version` | Python 项目配置与依赖锁定（Python 3.11+，用 uv 管理） |
-| `.mcp.json` | 项目级 MCP 配置，启动本地连接器（服务名 `resto`）；实现连接器时创建 |
-| `.claude/settings.json` | 项目级宿主设置，用于写操作闸门 |
+| `.mcp.json` | 项目级 MCP 配置，启动本地连接器（服务名 `resto`） |
+| `.claude/settings.json` | 项目级宿主设置：写操作闸门，启用 `resto` |
 | `docs/internal/` | 内部输入文档，不进版本库 |
 | `docs/design/` | 只放《方案设计》一份 |
+| `docs/开发计划.md` | 《开发计划》：开发阶段的执行控制，每个里程碑收尾时更新状态 |
 | `docs/decisions/` | 决策记录 |
+| `kit/.claude-plugin/marketplace.json` | 本地插件市场清单（`resto-kit`），交互宿主据此在用户级安装技能包 |
 | `kit/resto-replenishment-expert/` | 技能包，即 Claude Code 插件。只引用本目录内的文件（见决策 0001） |
 | `kit/.../.claude-plugin/plugin.json` | 套件清单：身份信息和 3 个技能的路径 |
 | `kit/.../README.md` | 技能一览、适用场景、依赖、与参照套件的概念级对应 |
@@ -118,7 +121,7 @@
 
 ## 工作流
 
-1. 按「方案设计 → 作者确认 → 开发 → 验证 → 评测」推进。方案设计已按决策 0005 定稿为《方案设计》。
+1. 按「方案设计 → 作者确认 → 开发 → 验证 → 评测」推进。方案设计已按决策 0005 定稿为《方案设计》；开发按《开发计划》的里程碑推进，每个里程碑按其中的闸门收尾，作者批准后提交。
 2. 决策变更时，先在 `docs/decisions/` 写决策记录，再改《方案设计》和实现；01、02、03 不再修订。
 3. 每轮迭代在 `evals/iterations.md` 记录改了什么，以及改动前后的评测对比。
 4. 改完后运行「验证命令」一节中的命令，以新跑出的输出为准。
@@ -161,10 +164,12 @@
 
 ## 环境与依赖
 
-- 用项目内虚拟环境 `.venv/`，由 uv 创建和同步；运行 Python 一律通过 `uv run`。本机系统自带的 `python3` 可能低于 3.11，演示和对话评测用 `uv run claude …` 启动宿主，让技能调用的 `python3` 指向项目环境。
+- 用项目内虚拟环境 `.venv/`，由 uv 创建和同步；连接器、生成器、回测和测试一律通过 `uv run` 运行。
+- 套件脚本由宿主以 `python3` 调用，宿主中的 `python3` 可能是系统自带的 3.9，所以套件脚本兼容 Python 3.9+（见《方案设计》4.4）。
+- 交互宿主（桌面端或终端）在用户级安装技能包一次：项目根目录运行 `"$CLAUDE_BIN" plugin marketplace add ./kit` 和 `"$CLAUDE_BIN" plugin install resto-replenishment-expert@resto-kit`。这会修改用户级配置，在新机器上先征得作者同意。无头运行用 `--plugin-dir`，不依赖安装。
 - 计算脚本、连接器、生成器和回测只用 Python 标准库（含 `sqlite3`）；开发依赖只有 pytest。确需新增依赖时用 `uv add`（开发依赖用 `uv add --dev`），只装进项目环境。
 - 需要安装全局依赖或全局工具时，先停下来问作者。
-- 所有模型调用（第二关存档生成、第四关契约抽检）都通过 Claude Code 完成，不需要单独的 API Key（决策 0004）。
+- 所有模型调用（第二关存档生成、第四关契约抽检）都通过 Claude Code 完成，不需要单独的 API Key（决策 0004）。无头运行前，作者用 `"$CLAUDE_BIN" auth login` 登录一次，凭据存在系统钥匙串。
 
 ## 验证命令
 
@@ -173,9 +178,16 @@
 ```bash
 uv sync                                                    # 创建或同步 .venv
 uv run pytest                                              # 第一关单元测试 + 仓库卫生检查
-claude plugin validate kit/resto-replenishment-expert      # 校验套件清单和技能 frontmatter；结果为通过，另有不影响结果的提示
-claude --plugin-dir kit/resto-replenishment-expert plugin details resto-replenishment-expert   # 实际加载技能包，确认 3 个技能
+"$CLAUDE_BIN" plugin validate kit/resto-replenishment-expert   # 校验套件清单和技能 frontmatter；结果为通过，另有不影响结果的提示
+"$CLAUDE_BIN" plugin validate kit                              # 校验本地插件市场清单；结果为通过，另有不影响结果的提示
+"$CLAUDE_BIN" --plugin-dir kit/resto-replenishment-expert plugin details resto-replenishment-expert   # 实际加载技能包，确认 3 个技能
 git check-ignore -v docs/internal/01_项目简报.md .env data/runtime/resto.db   # 确认内部文档、密钥和运行时数据被忽略
 ```
 
-`claude` 需要在 PATH 中；没有单独安装 CLI 时，可以使用 Claude 桌面版自带的 Claude Code 可执行文件。无法运行 `claude` 的 agent，在汇报中说明这两条没有运行。
+`CLAUDE_BIN` 指向 Claude Code 可执行文件：已安装命令行工具时为 `claude`；未安装时用桌面版自带的可执行文件，其路径随版本变化，用下面的命令查找：
+
+```bash
+export CLAUDE_BIN="$(ls -d "$HOME/Library/Application Support/Claude/claude-code"/*/*/claude.app/Contents/MacOS/claude | sort -V | tail -1)"
+```
+
+无法运行 Claude Code 的 agent，在汇报中说明这三条没有运行。

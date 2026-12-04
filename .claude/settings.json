@@ -1,4 +1,5 @@
 {
+  "enabledMcpjsonServers": ["resto"],
   "permissions": {
     "allow": [
       "mcp__resto__get_store_menu",

@@ -1,0 +1,7 @@
+{
+  "name": "resto-kit",
+  "owner": {"name": "备货专家"},
+  "plugins": [
+    {"name": "resto-replenishment-expert", "source": "./resto-replenishment-expert"}
+  ]
+}
