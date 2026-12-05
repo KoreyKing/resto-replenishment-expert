@@ -221,15 +221,15 @@ R_CELLS = cells({k: v[0] for k, v in R_Y_ROWS.items()})
 R_SALES = [sale(R_Y, s, d, c, v[1], v[2], v[3]) for (d, s, c), v in R_Y_ROWS.items()] + [
     # 11-12：D01、D02 都有缺货
     sale("2026-11-12", "lunch", "D01", "delivery_a", 10, 2, 1), sale("2026-11-12", "dinner", "D02", "dine_in", 3, 1),
-    # 活动日 11-13（周五，D01、D02 满减）的基线样本日与实际
+    # 活动日 11-13（周五，D01、D02 满减）的基线样本日与实际；三个活动样本的基线合计 132 份（≥ 100）
     *[sale(d, s, dd, "delivery_a", v) for d in ("2026-10-16", "2026-10-23", "2026-10-30", "2026-11-06")
-      for dd, s, v in (("D01", "lunch", 10), ("D01", "dinner", 6), ("D02", "lunch", 8), ("D02", "dinner", 4))],
-    sale("2026-11-13", "lunch", "D01", "delivery_a", 18), sale("2026-11-13", "dinner", "D01", "delivery_a", 11),
-    sale("2026-11-13", "lunch", "D02", "delivery_a", 14), sale("2026-11-13", "dinner", "D02", "delivery_a", 7),
+      for dd, s, v in (("D01", "lunch", 30), ("D01", "dinner", 18), ("D02", "lunch", 24), ("D02", "dinner", 12))],
+    sale("2026-11-13", "lunch", "D01", "delivery_a", 54), sale("2026-11-13", "dinner", "D01", "delivery_a", 33),
+    sale("2026-11-13", "lunch", "D02", "delivery_a", 42), sale("2026-11-13", "dinner", "D02", "delivery_a", 21),
     # 活动日 11-16（周一，D01 满减）的基线样本日与实际
     *[sale(d, s, "D01", "delivery_a", v) for d in ("2026-10-19", "2026-10-26", "2026-11-02", "2026-11-09")
-      for s, v in (("lunch", 10), ("dinner", 6))],
-    sale("2026-11-16", "lunch", "D01", "delivery_a", 17), sale("2026-11-16", "dinner", "D01", "delivery_a", 10),
+      for s, v in (("lunch", 30), ("dinner", 18))],
+    sale("2026-11-16", "lunch", "D01", "delivery_a", 51), sale("2026-11-16", "dinner", "D01", "delivery_a", 30),
     # 雨天 11-17（周二）的基线样本日与实际
     *[sale(d, "lunch", "D03", c, 4) for d in ("2026-10-20", "2026-10-27", "2026-11-03", "2026-11-10")
       for c in ("dine_in", "delivery_a")],

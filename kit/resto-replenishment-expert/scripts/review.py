@@ -19,7 +19,8 @@
                       按延误时长排序）|
                      {type: demand_shock, segment, channel, forecast, actual, dev}
         systematic   系统性偏差，至多 5 条（因子类至多 3 条，其余给原料类）：
-                     {type: promo_factor | rain_factor, key, n, median, param, dev, direction, suggested} |
+                     {type: promo_factor | rain_factor, key, n, base_total, mult, param, dev, direction, suggested}
+                     （mult = 同组 Σ实际 ÷ Σ基线，base_total 为基线合计份数）|
                      {type: ingredient_stockout | ingredient_waste, id, days, last, direction, key, current,
                       suggested: null}（days 为窗口内天数，last 为最近一天；current 为当前安全库存天数；
                       direction：缺货 up，报废 down，安全库存已为 0 时报废来自起订量取整，记 moq）
@@ -33,7 +34,6 @@
 
 from __future__ import annotations
 
-import statistics
 from datetime import datetime
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
@@ -44,6 +44,8 @@ from datasource import CLOSE_TIME, DataError, DataSource, connect
 Row = Dict[str, Any]
 SHOCK_THRESHOLD = 0.4
 BIAS_THRESHOLD = 0.15
+BIAS_MIN_SAMPLES = 2
+BIAS_MIN_BASELINE = 100.0  # 同组基线合计至少 100 份
 WINDOW_DAYS = 14
 TOP_N = 5
 
@@ -103,16 +105,19 @@ def _ts(s: str) -> datetime:
     return datetime.strptime(s, "%Y-%m-%d %H:%M")
 
 
-def bias_item(key: str, mults: Sequence[float], param: float) -> Optional[Row]:
-    """同组至少 2 个样本、中位数与参数偏差严格超过 15% 时，给出方向与建议值（中位数，四舍五入到 2 位）。"""
-    if len(mults) < 2:
+def bias_item(key: str, samples: Sequence[Row], param: float) -> Optional[Row]:
+    """同组合并计算倍数 Σ实际 ÷ Σ基线；至少 2 个样本、基线合计至少 100 份、与参数偏差严格超过 15% 时，
+    给出方向与建议值（该倍数，四舍五入到 2 位）。"""
+    base = sum(float(s["baseline"]) for s in samples)
+    if len(samples) < BIAS_MIN_SAMPLES or not C.ge(base, BIAS_MIN_BASELINE):
         return None
-    med = statistics.median(mults)
-    dev = med / param - 1
+    mult = sum(float(s["actual"]) for s in samples) / base
+    dev = mult / param - 1
     if not C.exceeds(abs(dev), BIAS_THRESHOLD):
         return None
-    return {"type": key.split(".")[0], "key": key, "n": len(mults), "median": med, "param": param, "dev": dev,
-            "direction": "up" if dev > 0 else "down", "suggested": C.round_half_up(med, 2)}
+    return {"type": key.split(".")[0], "key": key, "n": len(samples), "base_total": base, "mult": mult,
+            "param": param, "dev": dev, "direction": "up" if dev > 0 else "down",
+            "suggested": C.round_half_up(mult, 2)}
 
 
 def _window(y: str) -> List[str]:
@@ -166,13 +171,16 @@ def attribute(y: str, cells: Sequence[Row], adjustments: Sequence[Row], sales: S
                                "dev": (a - f) / f})
     occasional += sorted(shocks, key=lambda s: -abs(s["dev"]))
 
-    # 系统性：活动与雨天倍数
+    # 系统性：活动与雨天倍数。只用基线由至少 2 个常规样本算出的单元格，避免雨天、活动日混进基线
     def sums(x: str, dishes: Iterable[str], channels: Sequence[str]) -> Tuple[float, float]:
         b = a = 0.0
         for seg in C.SEGMENT_ORDER:
             for d in dishes:
                 for ch in channels:
-                    b += F.baseline(demand, is_regular, x, seg, d, ch)["baseline"]
+                    bl = F.baseline(demand, is_regular, x, seg, d, ch)
+                    if bl["data_incomplete"]:
+                        continue
+                    b += bl["baseline"]
                     a += demand.get((x, seg, d, ch), 0.0)
         return b, a
 
@@ -196,8 +204,7 @@ def attribute(y: str, cells: Sequence[Row], adjustments: Sequence[Row], sales: S
                 b, a = sums(x, others, chans)
                 if b > 0:
                     samples.setdefault(key, []).append({"date": x, "baseline": b, "actual": a, "mult": a / b})
-    factor_items = [it for it in (bias_item(k, [s["mult"] for s in ss], float(p[k])) for k, ss in sorted(samples.items()))
-                    if it]
+    factor_items = [it for it in (bias_item(k, ss, float(p[k])) for k, ss in sorted(samples.items())) if it]
     factor_items.sort(key=lambda s: -abs(s["dev"]))
 
     # 系统性：同一原料多日缺货或报废
@@ -238,7 +245,7 @@ def detail_rows(y: str, cells: Sequence[Row], sales: Sequence[Row]) -> List[List
     return rows
 
 
-ROUND_DIGITS = {"dev": 3, "median": 3, "suggested": 2, "param": 2, "current": 2}
+ROUND_DIGITS = {"dev": 3, "mult": 3, "suggested": 2, "param": 2, "current": 2}
 
 
 def _pick(items: Sequence[Row], *first_types: str) -> List[Row]:

@@ -78,8 +78,8 @@
 | `data/synthetic/` | 生成器按种子输出的合成数据，可重新生成，不进版本库 |
 | `data/runtime/` | 运行时 SQLite 库、参数文件、运行记录和导出物，不进版本库 |
 | `evals/cases/` | 第二关店长备注微基准、第四关契约用例 |
-| `evals/backtest/` | 第三关 14 天回测仿真，对照组为 B0、B1、S0、S1；第二关的模型解析存档放在其下 `archive/` |
-| `evals/run.py` | 评测入口，输出一份 HTML 报告（实现时创建） |
+| `evals/backtest/` | 第三关 14 天回测仿真（`sim.py`），对照组为 B0、B1、S0、S1 和诊断组「B1 + guard」；第二关的模型解析存档放在其下 `archive/` |
+| `evals/run.py` | 评测入口，输出 `evals/reports/report.html` 和 `summary.json` |
 | `evals/iterations.md` | 评测驱动的迭代记录（实现时创建） |
 | `evals/reports/` | 评测报告和脱敏后的执行轨迹 |
 | `evals/reports/raw/` | 原始执行轨迹，不进版本库 |
@@ -183,6 +183,7 @@ uv run python -m connector.db load --seed 42               # 把种子 42 装入
 python3 kit/resto-replenishment-expert/scripts/plan.py     # 要货摘要 JSON（不写文件）；加 --forecast-only 只出预测
 python3 kit/resto-replenishment-expert/scripts/guard.py    # 沽清评估；有动作时写 data/runtime/exports/ 下的卡片
 python3 kit/resto-replenishment-expert/scripts/review.py   # 复盘昨天；写 data/runtime/exports/review_<日期>.csv
+uv run python evals/run.py                                 # 第一关 + 第三关（缺省种子 42，需先生成）；写 evals/reports/report.html 和 summary.json
 "$CLAUDE_BIN" plugin validate kit/resto-replenishment-expert   # 校验套件清单和技能 frontmatter；结果为通过，另有不影响结果的提示
 "$CLAUDE_BIN" plugin validate kit                              # 校验本地插件市场清单；结果为通过，另有不影响结果的提示
 "$CLAUDE_BIN" --plugin-dir kit/resto-replenishment-expert plugin details resto-replenishment-expert   # 实际加载技能包，确认 3 个技能

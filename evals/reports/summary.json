@@ -1,0 +1,164 @@
+{
+ "generated_at": "2026-12-05 17:14",
+ "commit": "b5b7a78",
+ "dirty": true,
+ "seeds": [
+  42
+ ],
+ "penalties": [
+  10,
+  25,
+  50
+ ],
+ "main_penalty": 25,
+ "l1": {
+  "ok": true,
+  "passed": 173,
+  "failed": 0,
+  "error": 0,
+  "skipped": 0
+ },
+ "l2": {
+  "status": "not_generated"
+ },
+ "l3": {
+  "42": {
+   "s1": "not_generated",
+   "groups": {
+    "B0": {
+     "composite_cost": {
+      "10": 4706.27,
+      "25": 6776.27,
+      "50": 10226.27
+     },
+     "waste_amount": 193.57,
+     "lost_margin": 3132.7,
+     "cancelled": {
+      "delivery_a": 83,
+      "delivery_b": 55,
+      "total": 138
+     },
+     "wape_dish": 0.413,
+     "wape_ingredient": 0.186,
+     "order_amount": 19571.5,
+     "ending_stock_amount": 358.68,
+     "sold": 5115,
+     "lost": 305,
+     "guard_actions": 0,
+     "stockout_episodes": 102
+    },
+    "B1": {
+     "composite_cost": {
+      "10": 245.57,
+      "25": 275.57,
+      "50": 325.57
+     },
+     "waste_amount": 189.97,
+     "lost_margin": 35.6,
+     "cancelled": {
+      "delivery_a": 2,
+      "delivery_b": 0,
+      "total": 2
+     },
+     "wape_dish": 0.325,
+     "wape_ingredient": 0.131,
+     "order_amount": 21071.0,
+     "ending_stock_amount": 769.61,
+     "sold": 5417,
+     "lost": 3,
+     "guard_actions": 0,
+     "stockout_episodes": 3
+    },
+    "S0": {
+     "composite_cost": {
+      "10": 245.57,
+      "25": 275.57,
+      "50": 325.57
+     },
+     "waste_amount": 189.97,
+     "lost_margin": 35.6,
+     "cancelled": {
+      "delivery_a": 2,
+      "delivery_b": 0,
+      "total": 2
+     },
+     "wape_dish": 0.327,
+     "wape_ingredient": 0.142,
+     "order_amount": 20931.0,
+     "ending_stock_amount": 629.61,
+     "sold": 5417,
+     "lost": 3,
+     "guard_actions": 2,
+     "stockout_episodes": 3
+    },
+    "B1+guard": {
+     "composite_cost": {
+      "10": 245.57,
+      "25": 275.57,
+      "50": 325.57
+     },
+     "waste_amount": 189.97,
+     "lost_margin": 35.6,
+     "cancelled": {
+      "delivery_a": 2,
+      "delivery_b": 0,
+      "total": 2
+     },
+     "wape_dish": 0.325,
+     "wape_ingredient": 0.131,
+     "order_amount": 21071.0,
+     "ending_stock_amount": 769.61,
+     "sold": 5417,
+     "lost": 3,
+     "guard_actions": 2,
+     "stockout_episodes": 3
+    }
+   },
+   "contributions": {
+    "forecast": {
+     "10": 0.0,
+     "25": 0.0,
+     "50": 0.0
+    },
+    "guard": {
+     "10": 0.0,
+     "25": 0.0,
+     "50": 0.0
+    },
+    "model": null
+   },
+   "m3_check": {
+    "10": {
+     "s0_vs_b0": "lower",
+     "s0_vs_b1": "tie",
+     "s0_lt_b0": true,
+     "s0_lt_b1": false
+    },
+    "25": {
+     "s0_vs_b0": "lower",
+     "s0_vs_b1": "tie",
+     "s0_lt_b0": true,
+     "s0_lt_b1": false
+    },
+    "50": {
+     "s0_vs_b0": "lower",
+     "s0_vs_b1": "tie",
+     "s0_lt_b0": true,
+     "s0_lt_b1": false
+    }
+   },
+   "s0_cancel_le_b1": true,
+   "pass_line": null
+  }
+ },
+ "assumptions": [
+  "需求不截尾：各组读取同一份生成器需求历史（售出 + 损失），历史不受本组缺货影响。",
+  "订单在时段内均匀到达，各菜品、渠道按到单先后交错出品；缺料时各渠道按比例分摊。",
+  "被动沽清（所有组的所有渠道一致）：缺料后每个「菜品 × 渠道」先记 3 单缺货取消（堂食记损失销量），之后沽清，到下一次到货且够做一份时恢复。",
+  "S 组只自动执行外卖渠道 A 的限量、沽清和恢复；外卖渠道 B（只读）的提醒和堂食告知不自动执行，按被动规则处理。",
+  "限量按时段计，每个时段开市前由沽清联动重新评估。",
+  "当晚 21:30 要货、次日 08:00 到货；到货延误按事件推迟，决策时只能看到「逾期」，看不到实际到货时刻。",
+  "期末库存不计入报废，也不计持有成本；报告另列期末库存金额。",
+  "参数取缺省值（版本 0），不读本地参数文件。活动因子（满减 1.5、单品折扣 1.6）与雨天因子（外卖 1.25、堂食 0.75）是设计先验，与生成器设定的区间接近。"
+ ]
+}

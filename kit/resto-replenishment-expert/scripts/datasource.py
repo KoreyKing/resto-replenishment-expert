@@ -186,13 +186,25 @@ class DataSource:
         out = []
         for r in self._rows(sql, (ingredient_id,) if ingredient_id else ()):
             if r["received_at"] is not None:
-                arrived = _data_ts(r["received_at"], f"lots.{r['lot_id']}.received_at") <= self.as_of
-            else:
-                arrived = r["state"] == "on_hand"  # 无到货时刻的在库批次视为早已入库
-            eta = _data_ts(r["eta"], f"lots.{r['lot_id']}.eta") if r["eta"] else None
-            r["state"] = "on_hand" if arrived else "in_transit"
-            r["overdue"] = (not arrived) and eta is not None and eta < self.as_of
-            if not arrived:
-                r["received_at"] = None  # 到货时刻是未来信息，不对调用方暴露
-            out.append(r)
+                _data_ts(r["received_at"], f"lots.{r['lot_id']}.received_at")
+            if r["eta"]:
+                _data_ts(r["eta"], f"lots.{r['lot_id']}.eta")
+            out.append(visible_lot(r, self.as_of))
         return out
+
+
+def visible_lot(row: Row, as_of: str) -> Row:
+    """批次在 as_of 时点的可见形态（纯函数；DataSource.lots() 与回测共用，时刻须已是规范形式）。
+
+    received_at 不晚于 as_of 为在库；否则为在途，并隐藏 received_at（到货时刻是未来信息）。
+    无到货时刻的在库批次视为早已入库。在途且 eta 早于 as_of 为逾期（overdue）。返回新字典，不修改入参。
+    """
+    r = dict(row)
+    received = r.get("received_at")
+    arrived = received <= as_of if received is not None else r["state"] == "on_hand"
+    eta = r.get("eta") or None
+    r["state"] = "on_hand" if arrived else "in_transit"
+    r["overdue"] = (not arrived) and eta is not None and eta < as_of
+    if not arrived:
+        r["received_at"] = None
+    return r

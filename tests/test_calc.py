@@ -528,12 +528,13 @@ def test_review_attribution():
     assert (occ[2]["segment"], occ[2]["channel"], occ[2]["forecast"], occ[2]["actual"], occ[2]["dev"]) == \
         ("dinner", "delivery_b", 11, 17, APPROX(6 / 11))
     promo = sorted((s["date"], s["dish_id"], s["baseline"], s["actual"]) for s in att["samples"]["promo_factor.full_reduction"])
-    assert promo == [("2026-11-13", "D01", 16, 29), ("2026-11-13", "D02", 12, 21), ("2026-11-16", "D01", 16, 27)]
+    assert promo == [("2026-11-13", "D01", 48, 87), ("2026-11-13", "D02", 36, 63), ("2026-11-16", "D01", 48, 81)]
     assert [s["mult"] for s in att["samples"]["rain_factor.dine_in"]] == [0.5]
     assert [s["mult"] for s in att["samples"]["rain_factor.delivery"]] == [1.5]
     sys_items = att["systematic"]
-    assert sys_items[0] == {"type": "promo_factor", "key": "promo_factor.full_reduction", "n": 3, "median": 1.75,
-                            "param": 1.5, "dev": APPROX(1.75 / 1.5 - 1), "direction": "up", "suggested": 1.75}
+    assert sys_items[0] == {"type": "promo_factor", "key": "promo_factor.full_reduction", "n": 3, "base_total": 132,
+                            "mult": APPROX(231 / 132), "param": 1.5, "dev": APPROX(1.75 / 1.5 - 1),
+                            "direction": "up", "suggested": 1.75}  # 合并倍数 231 ÷ 132 = 1.75
     assert [(s["type"], s["id"], s["dates"], s["direction"], s["current"]) for s in sys_items[1:]] == [
         ("ingredient_stockout", "IA", ["2026-11-12", "2026-11-19"], "up", 0.3),
         ("ingredient_waste", "IB", ["2026-11-15", "2026-11-19"], "moq", 0.0)]  # 安全库存已为 0：起订量取整导致
@@ -675,16 +676,40 @@ def test_restore_margin_and_coverage_are_float_safe():
     assert r["dishes"][0]["coverage"] == 1.0 and r["actions"] == []
 
 
-@pytest.mark.parametrize("mults, param, suggested", [
-    ([17 / 16, 17 / 16], 1.25, None),       # 下偏恰为 15%：不列
-    ([1.4375, 1.4375], 1.25, None),         # 上偏恰为 15%：不列
-    ([1.44, 1.44], 1.25, 1.44),
-    ([1.12, 1.13], 1.5, 1.13),              # 中位数 1.125 四舍五入到 1.13
-    ([2.0], 1.5, None),                     # 样本不足 2 个
+@pytest.mark.parametrize("pairs, param, suggested", [
+    ([(80, 85), (80, 85)], 1.25, None),     # 合并倍数 170 ÷ 160 = 1.0625，下偏恰为 15%：不列
+    ([(80, 115), (80, 115)], 1.25, None),   # 230 ÷ 160 = 1.4375，上偏恰为 15%：不列
+    ([(50, 72), (50, 72)], 1.25, 1.44),
+    ([(40, 60), (120, 120)], 1.5, 1.13),    # 180 ÷ 160 = 1.125，四舍五入到 1.13；两样本倍数的中位数是 1.25
+    ([(200, 400)], 1.5, None),              # 样本不足 2 个
+    ([(49, 98), (50, 100)], 1.5, None),     # 基线合计 99 份，不足 100
+    ([(50, 100), (50, 100)], 1.5, 2.0),     # 基线合计恰为 100 份：计入
 ])
-def test_bias_threshold_is_strict(mults, param, suggested):
-    item = review.bias_item("promo_factor.full_reduction", mults, param)
+def test_bias_rule_pools_samples_and_is_strict(pairs, param, suggested):
+    samples = [{"baseline": b, "actual": a} for b, a in pairs]
+    item = review.bias_item("promo_factor.full_reduction", samples, param)
     assert (item and item["suggested"]) == suggested
+
+
+def test_bias_samples_use_only_regular_baselines():
+    """基线常规样本不足 2 个（退回用全部样本）的单元格，基线和实际都不进系统性偏差样本；
+    全部单元格被排除的样本不计。雨天混进基线时不会把倍数压低。"""
+    y = "2026-11-19"  # 周四，窗口 11-06 至 11-19
+    sales = [K.sale(d, "lunch", "D", "delivery_a", 40) for d in ("2026-10-16", "2026-10-23", "2026-10-30", "2026-11-06")]
+    sales += [K.sale("2026-11-06", "dinner", "D", "delivery_a", 20)]          # 11-13 晚市只有 1 个样本：不计
+    sales += [K.sale("2026-11-13", "lunch", "D", "delivery_a", 70), K.sale("2026-11-13", "dinner", "D", "delivery_a", 35)]
+    sales += [K.sale(d, s, "D", "delivery_a", v) for d in ("2026-10-19", "2026-10-26", "2026-11-02", "2026-11-09")
+              for s, v in (("lunch", 45), ("dinner", 15))]                     # 11-16 的 4 个常规样本：基线 60
+    sales += [K.sale("2026-11-16", "lunch", "D", "delivery_a", 70), K.sale("2026-11-16", "dinner", "D", "delivery_a", 35)]
+    sales += [K.sale("2026-11-04", s, "D", "delivery_a", 60) for s in ("lunch", "dinner")]   # 11-18 的唯一样本日是雨天
+    sales += [K.sale("2026-11-18", s, "D", "delivery_a", 30) for s in ("lunch", "dinner")]
+    promos = [K.promo(f"P{i}", "full_reduction", d, "D", "x") for i, d in enumerate(("2026-11-13", "2026-11-16", "2026-11-18"))]
+    calendar = K.cal(K.days("2026-10-14", "2026-11-19"), {"2026-11-04": (1, 1)})
+    att = review.attribute(y, [], [], sales, [], [], promos, calendar, _one_dish_master())
+    assert [(s["date"], s["baseline"], s["actual"]) for s in att["samples"]["promo_factor.full_reduction"]] == [
+        ("2026-11-13", 40, 70), ("2026-11-16", 60, 105)]
+    item = att["systematic"][0]
+    assert (item["n"], item["base_total"], item["mult"], item["suggested"]) == (2, 100, APPROX(1.75), 1.75)
 
 
 def _one_dish_master():
