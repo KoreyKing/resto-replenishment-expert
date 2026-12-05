@@ -58,7 +58,8 @@ def connect(path: Optional[Path] = None) -> sqlite3.Connection:
     """以只读模式（mode=ro）打开运行时库，并用授权器只放行读操作（挡住 ATTACH 等绕过方式）。"""
     db = Path(path) if path else default_db_path()
     if not db.is_file():
-        raise DataError("DB_NOT_FOUND", f"找不到数据库 {db.name}，请先装载数据")
+        raise DataError("DB_NOT_FOUND", f"找不到数据库 {db.name}（按环境变量 RESTO_HOME，缺省为当前目录下的 "
+                                        "data/runtime/ 查找），请先装载数据")
     conn = sqlite3.connect(f"{db.resolve().as_uri()}?mode=ro", uri=True)
     conn.set_authorizer(_read_only)
     return conn
@@ -76,9 +77,11 @@ def _date_arg(value: Optional[str], default: str) -> str:
     if value is None:
         return default
     try:
-        return date.fromisoformat(str(value)).isoformat()
+        if datetime.strptime(str(value), "%Y-%m-%d").strftime("%Y-%m-%d") == str(value):
+            return str(value)
     except ValueError:
-        raise DataError("BAD_ARGS", f"日期格式应为 YYYY-MM-DD：{value!r}") from None
+        pass
+    raise DataError("BAD_ARGS", f"日期格式应为 YYYY-MM-DD：{value!r}")
 
 
 def _data_ts(value: str, what: str) -> str:
