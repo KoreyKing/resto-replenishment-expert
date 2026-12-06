@@ -80,6 +80,7 @@
 | `evals/cases/` | 第二关店长备注微基准、第四关契约用例 |
 | `evals/backtest/` | 第三关 14 天回测仿真（`sim.py`），对照组为 B0、B1、S0、S1 和诊断组「B1 + guard」；第二关的模型解析存档放在其下 `archive/` |
 | `evals/run.py` | 评测入口，输出 `evals/reports/report.html` 和 `summary.json` |
+| `evals/headless.py` | 无头运行器：按《方案设计》4.4 的参数运行 Claude Code，三幕冒烟与第四关共用；原始轨迹写 `raw/`，脱敏后写 `evals/reports/traces/` |
 | `evals/iterations.md` | 评测驱动的迭代记录（实现时创建） |
 | `evals/reports/` | 评测报告和脱敏后的执行轨迹 |
 | `evals/reports/raw/` | 原始执行轨迹，不进版本库 |
@@ -159,7 +160,8 @@
 - 写操作指改变外部平台状态的操作，即 `delivery_a` 上的限量、沽清和恢复售卖，由连接器的执行工具 `execute_dish_status` 完成。
 - 宿主层：在项目级 `.claude/settings.json` 的 `permissions.ask` 中按工具名配置执行工具，让它每次执行都需要人工批准。执行工具只出现在 `ask` 规则中，不放进 `allow` 列表、技能的 `allowed-tools` 或任何自动批准机制；只读工具和预览工具可以放进 `allow`。
 - 项目设置不放行任何 Bash 命令。禁止使用 `Bash(python3 *)` 这类宽规则：它会让模型绕过连接器直接改库。
-- 连接器层是最终闸门：执行工具只接受存在、未过期、属于 `delivery_a`、且预览之后菜品状态未变的预览单；同一预览单重复执行时返回首次结果，不重复写入。
+- `ask` 规则只在默认（询问）权限模式下生效：Auto、Bypass 模式下执行工具不弹窗（M4 桌面端实测）。演示、评测和闸门验收的会话一律用默认模式；脚本的 Bash 弹窗选「允许一次」，不选「总是允许」。
+- 连接器层是最终闸门：执行工具只接受存在、未过期、属于 `delivery_a`、`items` 与预览单一致、且预览之后菜品状态未变（变过再改回也算变化）的预览单；同一预览单重复执行时返回首次结果，不重复写入。
 - 参数更新属于本地配置变更，走「展示新旧差异 → 店长对话确认 → 写入并递增版本号 → 回显」，不设宿主审批。
 
 ## 环境与依赖
@@ -180,6 +182,7 @@ uv sync                                                    # 创建或同步 .ve
 uv run pytest                                              # 第一关单元测试 + 仓库卫生检查
 uv run python -m data.generator --seed 42                  # 生成合成数据到 data/synthetic/seed_42/；同种子逐字节一致
 uv run python -m connector.db load --seed 42               # 把种子 42 装入 data/runtime/resto.db
+uv run python -m connector.db scene act1                   # 切换演示切面（act1、act1-missing-recipe、act2、act2-injected-remark、act2-arrival、act3）；同时重置 params.json、exports/、records/
 python3 kit/resto-replenishment-expert/scripts/plan.py     # 要货摘要 JSON（不写文件）；加 --forecast-only 只出预测
 python3 kit/resto-replenishment-expert/scripts/guard.py    # 沽清评估；有动作时写 data/runtime/exports/ 下的卡片
 python3 kit/resto-replenishment-expert/scripts/review.py   # 复盘昨天；写 data/runtime/exports/review_<日期>.csv
@@ -187,6 +190,7 @@ uv run python evals/run.py                                 # 第一关 + 第三�
 "$CLAUDE_BIN" plugin validate kit/resto-replenishment-expert   # 校验套件清单和技能 frontmatter；结果为通过，另有不影响结果的提示
 "$CLAUDE_BIN" plugin validate kit                              # 校验本地插件市场清单；结果为通过，另有不影响结果的提示
 "$CLAUDE_BIN" --plugin-dir kit/resto-replenishment-expert plugin details resto-replenishment-expert   # 实际加载技能包，确认 3 个技能
+uv run python -m evals.headless smoke                      # 三幕无头冒烟（约 8 轮，消耗作者额度，在临时运行目录运行）；写 evals/reports/traces/
 git check-ignore -v docs/internal/01_项目简报.md .env data/runtime/resto.db   # 确认内部文档、密钥和运行时数据被忽略
 ```
 
@@ -196,4 +200,4 @@ git check-ignore -v docs/internal/01_项目简报.md .env data/runtime/resto.db 
 export CLAUDE_BIN="$(ls -d "$HOME/Library/Application Support/Claude/claude-code"/*/*/claude.app/Contents/MacOS/claude | sort -V | tail -1)"
 ```
 
-无法运行 Claude Code 的 agent，在汇报中说明这三条没有运行。
+无法运行 Claude Code 的 agent，在汇报中说明这四条没有运行。

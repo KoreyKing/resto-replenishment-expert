@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-05 17:14",
- "commit": "b5b7a78",
+ "generated_at": "2026-12-06 00:33",
+ "commit": "54b74ed",
  "dirty": true,
  "seeds": [
   42
@@ -13,7 +13,7 @@
  "main_penalty": 25,
  "l1": {
   "ok": true,
-  "passed": 173,
+  "passed": 255,
   "failed": 0,
   "error": 0,
   "skipped": 0

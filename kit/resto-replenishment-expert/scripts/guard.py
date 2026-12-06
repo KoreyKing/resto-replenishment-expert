@@ -119,7 +119,8 @@ def assess(R: Dict[Tuple[str, str], float], available: Dict[str, float], recipes
                 lim, cov = iid, ing[iid]["cov"]
         makeable = C.floor_eps(cov * rd)
         covered = cov >= 1.0
-        restorable = all(ing[i]["restorable"] for i in recipes[d])
+        # 恢复还要求每种原料至少够做 1 份：本时段需求为 0 时覆盖率按 1 计，否则会把做不出的菜恢复在售
+        restorable = all(ing[i]["restorable"] and C.ge(ing[i]["avail"], q) for i, q in recipes[d].items())
         if not covered:
             share_a = C.floor_eps(makeable * R.get((d, "delivery_a"), 0.0) / rd) if rd > 0 else 0
             share_b = C.floor_eps(makeable * R.get((d, "delivery_b"), 0.0) / rd) if rd > 0 else 0

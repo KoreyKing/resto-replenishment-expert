@@ -509,7 +509,7 @@ def test_delayed_arrival_overdue_for_lunch_usable_for_dinner():
     assert w.status[("X", "dine_in")] == ("on_sale", None)
     fc = [{"segment": "dinner", "dish_id": "X", "channel": "delivery_a", "forecast": 4.0}]
     res = sim.guard_decide(w.view(f"{D1} 17:00"), w.delivery_a_status(), master, fc, D1, "dinner", f"{D1} 17:00", params)
-    assert res["actions"] == [status("X", "on_sale"), status("Y", "on_sale")]
+    assert res["actions"] == [status("X", "on_sale")]  # Y 缺 I2，一份也做不出，不恢复（5.4）
     w.apply_guard(res["actions"], D1, "dinner")
     w.serve(D1, "dinner")
     assert cell(w.sales, D1, "dinner", "X", "delivery_a") == (4, 0, 0)
@@ -558,7 +558,7 @@ def test_simulate_timeline_guard_timing_and_s1_forecast():
     """两天小场景走完整的 simulate：
     D1：期初 1 kg（当天到期）与当晚要的 1 kg 都在；午市 5 单、晚市 5 单用完期初批次，收市零报废（收市在晚市之后）。
     D2：当晚要的 1 kg 延误到 14:30。S0 午市开市时把它判为逾期，可用 1 kg、预测 20 份 → X 限量 10、Y 沽清；
-        晚市到货后恢复。B1 没有沽清联动：第 11、12 单做不出，记 2 单取消。
+        晚市到货后恢复 X（Y 缺 I2，不恢复）。B1 没有沽清联动：第 11、12 单做不出，记 2 单取消。
     S1：店长备注把 D2 午市外卖减半 → 不再要货；沽清联动用调整后的预测（10 份），不限量。
     """
     history = [sale_row(sim.C.shift_date(D1, -n), "lunch", "X", "delivery_a", 20) for n in range(1, 29)]
@@ -572,7 +572,7 @@ def test_simulate_timeline_guard_timing_and_s1_forecast():
     assert [(o["date"], o["ingredient_id"], o["qty"]) for o in s0["orders"]] == [(D1, "I1", 1000.0), (D2, "I1", 1000.0)]
     assert [(a["date"], a["segment"], a["dish_id"], a["target_status"], a["limit_qty"]) for a in s0["actions"]] == [
         (D2, "lunch", "X", "limited", 10), (D2, "lunch", "Y", "sold_out", None),
-        (D2, "dinner", "X", "on_sale", None), (D2, "dinner", "Y", "on_sale", None)]
+        (D2, "dinner", "X", "on_sale", None)]  # Y 缺 I2，一份也做不出，不恢复
     assert cell(s0["sales"], D2, "lunch", "X", "delivery_a") == (10, 2, 0)
     assert cell(s0["sales"], D2, "dinner", "X", "delivery_a") == (4, 0, 0)
     assert s0["waste"] == [] and s0["ending_stock_amount"] == pytest.approx(6.0)  # 期末剩 600 g × 0.01 元

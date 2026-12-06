@@ -432,6 +432,21 @@ def test_guard_zero_demand_dish_and_threshold_param():
     assert (d["D2"]["makeable"], d["D2"]["coverage"], d["D2"]["target"]) == (0, APPROX(0.5), ("sold_out", None))
 
 
+def test_guard_does_not_restore_dish_that_cannot_make_one_portion():
+    """5.4 恢复条件：除恢复余量外，每种原料至少够做 1 份。否则本时段预测为 0、原料又已用完时，
+    需求为 0 使覆盖率按 1 计，会把已沽清的菜恢复在售，接单后做不出。"""
+    recipes = {"D1": {"I": 100, "J": 20}}
+    sold_out = {"D1": ("sold_out", None)}
+    for avail in ({"I": 0, "J": 500}, {"I": 99, "J": 500}, {"I": 500, "J": 19}):
+        r = guard.assess({}, avail, recipes, sold_out, segment_window=("17:00", "21:00"))
+        assert _dishes_by_id(r)["D1"]["target"] == ("sold_out", None) and r["actions"] == [], avail
+    r = guard.assess({}, {"I": 100, "J": 20}, recipes, sold_out, segment_window=("17:00", "21:00"))
+    assert r["actions"] == [{"channel": "delivery_a", "dish_id": "D1", "target_status": "on_sale", "limit_qty": None}]
+    limited = {"D1": ("limited", 4)}
+    r = guard.assess({}, {"I": 0, "J": 500}, recipes, limited, segment_window=("17:00", "21:00"))
+    assert r["actions"] == [], "限量中的菜同样不放宽"
+
+
 # ---------- guard.py 命令行 ----------
 
 @pytest.fixture()
