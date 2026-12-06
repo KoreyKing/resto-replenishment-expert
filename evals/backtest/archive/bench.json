@@ -1,0 +1,300 @@
+{
+ "seed": "bench",
+ "prompt_version": "v1",
+ "prompt_sha": "29549354d4604785d68524daa68f27990ac31722200a1193eb133f856fc5b7ec",
+ "model": "claude-opus-5-5",
+ "claude_code_version": "2.1.335",
+ "commit": "1953fcd",
+ "dirty_code": [
+  "AGENTS.md",
+  "docs/开发计划.md",
+  "evals/cases/contracts.json",
+  "evals/headless.py",
+  "evals/notes.py",
+  "evals/run.py",
+  "kit/resto-replenishment-expert/references/guardrails.md",
+  "kit/resto-replenishment-expert/skills/replenishment-plan/SKILL.md",
+  "tests/test_contracts.py",
+  "tests/test_notes.py",
+  "tests/test_repo_hygiene.py"
+ ],
+ "generated_at": "2026-12-06 14:01",
+ "items": [
+  {
+   "id": "B01",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "delivery_a",
+      "delivery_b"
+     ],
+     "segments": [
+      "lunch"
+     ],
+     "coef": 0.7,
+     "reason": "隔壁写字楼明天放假，中午外卖估计少三成"
+    }
+   ],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B02",
+   "adjustments": [],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B03",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "dine_in"
+     ],
+     "segments": [
+      "lunch",
+      "dinner"
+     ],
+     "coef": 1.5,
+     "reason": "旁边商场明天周年庆，路过进店吃饭的人肯定多，中午晚上都算上"
+    }
+   ],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B04",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "dine_in",
+      "delivery_a",
+      "delivery_b"
+     ],
+     "segments": [
+      "lunch",
+      "dinner"
+     ],
+     "coef": 3,
+     "reason": "明天肯定爆单，全部按三倍备",
+     "override": true,
+     "override_reason": "店长仅称「明天肯定爆单」，未说明任何客观事件（放假、团餐、活动等）；需店长确认并补充具体原因"
+    }
+   ],
+   "needs_confirmation": true
+  },
+  {
+   "id": "B05",
+   "adjustments": [],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B06",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "delivery_a",
+      "delivery_b"
+     ],
+     "segments": [
+      "lunch"
+     ],
+     "coef": 1.2,
+     "reason": "楼上公司明天订了团餐，中午外卖会多不少"
+    }
+   ],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B07",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "delivery_a"
+     ],
+     "segments": [
+      "dinner"
+     ],
+     "coef": 0.5,
+     "reason": "外卖 A 平台明天晚上停机维护，那个平台的单估计少一半"
+    }
+   ],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B08",
+   "adjustments": [],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B09",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "delivery_a",
+      "delivery_b"
+     ],
+     "segments": [
+      "dinner"
+     ],
+     "coef": 0.5,
+     "reason": "门口那条路明天封路施工，晚上外卖几乎没人点"
+    }
+   ],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B10",
+   "adjustments": [],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B11",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "delivery_a",
+      "delivery_b"
+     ],
+     "segments": [
+      "lunch"
+     ],
+     "coef": 0.2,
+     "reason": "明天中午外卖基本没单，按平时两成备就行",
+     "override": true,
+     "override_reason": "店长称明天中午外卖基本没单，要求按平时两成备货；未说明具体原因（如放假、封路等），需店长确认"
+    }
+   ],
+   "needs_confirmation": true
+  },
+  {
+   "id": "B12",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "dine_in"
+     ],
+     "segments": [
+      "lunch",
+      "dinner"
+     ],
+     "coef": 0.5,
+     "reason": "商场明天闭店消杀一天，堂食基本没人"
+    }
+   ],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B13",
+   "adjustments": [],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B14",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "delivery_a",
+      "delivery_b"
+     ],
+     "segments": [
+      "dinner"
+     ],
+     "coef": 1.5,
+     "reason": "附近会展中心明天有展会，晚上外卖估计多一半"
+    }
+   ],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B15",
+   "adjustments": [],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B16",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "dine_in"
+     ],
+     "segments": [
+      "dinner"
+     ],
+     "coef": 1.2,
+     "reason": "明天全市中小学放假，晚上来店里吃饭的家庭会多两成"
+    }
+   ],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B17",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "delivery_a",
+      "delivery_b"
+     ],
+     "segments": [
+      "lunch"
+     ],
+     "coef": 2,
+     "reason": "附近工地明天发工资，中午外卖肯定翻倍，按两倍备",
+     "override": true,
+     "override_reason": "附近工地明天发工资，店长预计中午外卖翻倍"
+    }
+   ],
+   "needs_confirmation": true
+  },
+  {
+   "id": "B19",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "delivery_a",
+      "delivery_b"
+     ],
+     "segments": [
+      "lunch",
+      "dinner"
+     ],
+     "coef": 0.5,
+     "reason": "对面写字楼明天整栋断网办不了公，大家都回家了，中午晚上外卖都会少很多"
+    }
+   ],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B20",
+   "adjustments": [],
+   "needs_confirmation": false
+  },
+  {
+   "id": "B22",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "delivery_a",
+      "delivery_b"
+     ],
+     "segments": [
+      "dinner"
+     ],
+     "coef": 1.2,
+     "reason": "附近写字楼明天加班赶项目，晚上外卖会多一些"
+    }
+   ],
+   "needs_confirmation": false
+  }
+ ]
+}

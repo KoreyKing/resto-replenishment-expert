@@ -252,8 +252,8 @@ def order_s(ds: DS.DataSource, master: Row, view: list[Row], arrival: str, as_of
 def load_archive(seed: int, directory: Path = ARCHIVE_DIR, notes_path: Optional[Path] = None) -> Optional[dict[str, Row]]:
     """第二关存档 seed_<N>.json：{seed, prompt_version, items: [{note_id, written_at, target_date, adjustments}]}。
 
-    缺存档返回 None。时刻与日期须为规范格式，并与该种子 notes.csv 对账（note_id 存在、written_at 一致、
-    target_date = 备注日期 + 1），否则抛 ValueError：存档不能自称更早写成。
+    缺存档返回 None。时刻与日期须为规范格式，并与该种子 notes.csv 双向对账（备注编号集合相同、written_at 与原文
+    一致、target_date = 备注日期 + 1），否则抛 ValueError：存档不能自称更早写成，也不能漏掉或改写备注。
     """
     path = Path(directory) / f"seed_{seed}.json"
     if not path.is_file():
@@ -278,21 +278,29 @@ def load_archive(seed: int, directory: Path = ARCHIVE_DIR, notes_path: Optional[
         if notes_path is not None:
             note = notes.get(it["note_id"])
             if note is None or note["written_at"] != it["written_at"] or \
-                    C.shift_date(note["date"], 1) != it["target_date"]:
+                    C.shift_date(note["date"], 1) != it["target_date"] or it.get("text", note["text"]) != note["text"]:
                 raise ValueError(f"{path.name}：{it['note_id']} 与 notes.csv 对不上")
         if it["target_date"] in out:
             raise ValueError(f"{path.name}：目标日 {it['target_date']} 重复")
         out[it["target_date"]] = it
+    if notes_path is not None and {it["note_id"] for it in out.values()} != set(notes):
+        missing = sorted(set(notes) - {it["note_id"] for it in out.values()})
+        raise ValueError(f"{path.name}：缺少备注 {missing}")
     return out
 
 
 def s1_adjustments(archive: dict[str, Row], arrival: str, as_of: str, dish_ids: list[str]) -> tuple[list[Row], str]:
-    """S1 当天的调整。回测里没有店长确认：去掉存档中的 confirm_text，越界调整因此一律被拒，当天退回 S0。"""
+    """S1 当天的调整。回测里没有店长确认：去掉存档中的 confirm_text，越界调整因此一律被拒；解析标了「需店长确认」
+    的（如把越界诉求截到边界）同样被拒。被拒当天退回 S0。"""
     item = archive.get(arrival)
-    if not item or not item["adjustments"]:
+    if not item or not item["adjustments"] or all(
+            isinstance(a, dict) and isinstance(a.get("coef"), (int, float)) and abs(a["coef"] - 1) <= C.EPS
+            for a in item["adjustments"]):
         return [], "none"
     if item["written_at"] > as_of:
         return [], "not_visible"
+    if item.get("needs_confirmation") is True:
+        return [], "rejected:NEEDS_CONFIRMATION"
     raw = [{k: v for k, v in a.items() if k != "confirm_text"} if isinstance(a, dict) else a
            for a in item["adjustments"]]
     try:

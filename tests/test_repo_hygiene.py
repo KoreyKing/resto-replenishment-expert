@@ -252,8 +252,10 @@ def test_headless_permissions_are_exact():
     cmd = headless.command("测试", binary="claude")
     flags = [a for a in cmd if a.startswith("--")]
     assert flags == ["--plugin-dir", "--mcp-config", "--strict-mcp-config", "--permission-prompts",
-                     "--output-format", "--verbose", "--allowedTools"], "不得带 --permission-mode、--settings 等其他权限参数"
+                     "--output-format", "--verbose", "--model", "--allowedTools"], \
+        "不得带 --permission-mode、--settings 等其他权限参数"
     assert cmd[cmd.index("--permission-prompts") + 1] == "none"
+    assert cmd[cmd.index("--model") + 1] == headless.MODEL
     assert cmd[cmd.index("--allowedTools") + 1:] == rules
 
 

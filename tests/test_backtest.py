@@ -588,7 +588,13 @@ def test_simulate_timeline_guard_timing_and_s1_forecast():
     assert [a for a in s1["actions"] if (a["date"], a["segment"]) == (D2, "lunch")] == []
 
 
-def write_archive(directory: Path, items: list[dict]) -> None:
+def write_archive(directory: Path, items: list[dict], notes_csv: Path | None = None) -> None:
+    """notes_csv 给出时，把未列出的备注补成「不调整」，使存档与 notes.csv 一一对应。"""
+    if notes_csv is not None:
+        listed = {it["note_id"] for it in items}
+        items = items + [{"note_id": r["note_id"], "written_at": r["written_at"],
+                          "target_date": sim.C.shift_date(r["date"], 1), "adjustments": []}
+                         for r in read_csv(notes_csv) if r["note_id"] not in listed]
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "seed_42.json").write_text(json.dumps({"seed": 42, "prompt_version": "test", "items": items},
                                                        ensure_ascii=False), encoding="utf-8")
@@ -615,7 +621,8 @@ def test_s1_applies_valid_adjustments_and_falls_back_on_rejection(synth42, tmp_p
     bad = {**adj, "coef": 0.2, "override": True, "override_reason": "店长坚持", "confirm_text": "模型自己写的确认"}
     write_archive(tmp_path, [
         {"note_id": "N01", "written_at": "2026-11-08 21:00", "target_date": D1, "adjustments": [bad]},
-        {"note_id": "N04", "written_at": "2026-11-11 21:00", "target_date": "2026-11-12", "adjustments": [adj]}])
+        {"note_id": "N04", "written_at": "2026-11-11 21:00", "target_date": "2026-11-12", "adjustments": [adj]}],
+        synth42 / "seed_42" / "notes.csv")
     r = sim.run_seed(42, synth42 / "seed_42", groups=("S0", "S1"), archive_dir=tmp_path)
     status_by_day = {x["date"]: x["status"] for x in r["groups"]["S1"]["s1_days"]}
     assert status_by_day[D1] == "rejected:ADJUST_NEEDS_OVERRIDE"  # 回测里没有店长确认：越界一律被拒
@@ -631,16 +638,19 @@ def test_s1_applies_valid_adjustments_and_falls_back_on_rejection(synth42, tmp_p
 
 
 def test_s1_archive_must_match_notes(synth42, tmp_path):
-    """存档的时刻须为规范格式，并与 notes.csv 对账：不能自称更早写成，也不能挪到别的目标日。"""
+    """存档的时刻须为规范格式，并与 notes.csv 双向对账：不能自称更早写成、挪到别的目标日、改写原文或漏掉备注。"""
     notes = synth42 / "seed_42" / "notes.csv"
     good = {"note_id": "N04", "written_at": "2026-11-11 21:00", "target_date": "2026-11-12", "adjustments": []}
     for bad in ({**good, "written_at": " 2026-11-11 21:00"}, {**good, "written_at": "2026-11-11"},
                 {**good, "written_at": "2026-11-11 20:00"}, {**good, "target_date": "2026-11-13"},
-                {**good, "note_id": "N99"}):
-        write_archive(tmp_path, [bad])
+                {**good, "note_id": "N99"}, {**good, "text": "改写过的原文"}):
+        write_archive(tmp_path, [bad], notes)
         with pytest.raises(ValueError):
             sim.load_archive(42, tmp_path, notes)
     write_archive(tmp_path, [good])
+    with pytest.raises(ValueError, match="缺少备注"):
+        sim.load_archive(42, tmp_path, notes)
+    write_archive(tmp_path, [good], notes)
     assert sim.load_archive(42, tmp_path, notes)["2026-11-12"]["note_id"] == "N04"
 
 

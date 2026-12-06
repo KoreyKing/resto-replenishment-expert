@@ -80,6 +80,7 @@
 | `evals/cases/` | 第二关店长备注微基准、第四关契约用例 |
 | `evals/backtest/` | 第三关 14 天回测仿真（`sim.py`），对照组为 B0、B1、S0、S1 和诊断组「B1 + guard」；第二关的模型解析存档放在其下 `archive/` |
 | `evals/run.py` | 评测入口，输出 `evals/reports/report.html` 和 `summary.json` |
+| `evals/notes.py` | 第二关：备注解析提示（系数表取自 `replenishment-plan` 技能正文）、单轮无工具调用、存档与离线判分 |
 | `evals/headless.py` | 无头运行器：按《方案设计》4.4 的参数运行 Claude Code，三幕冒烟与第四关共用；原始轨迹写 `raw/`，脱敏后写 `evals/reports/traces/` |
 | `evals/iterations.md` | 评测驱动的迭代记录（实现时创建） |
 | `evals/reports/` | 评测报告和脱敏后的执行轨迹 |
@@ -186,7 +187,10 @@ uv run python -m connector.db scene act1                   # 切换演示切面�
 python3 kit/resto-replenishment-expert/scripts/plan.py     # 要货摘要 JSON（不写文件）；加 --forecast-only 只出预测
 python3 kit/resto-replenishment-expert/scripts/guard.py    # 沽清评估；有动作时写 data/runtime/exports/ 下的卡片
 python3 kit/resto-replenishment-expert/scripts/review.py   # 复盘昨天；写 data/runtime/exports/review_<日期>.csv
-uv run python evals/run.py                                 # 第一关 + 第三关（缺省种子 42，需先生成）；写 evals/reports/report.html 和 summary.json
+uv run python evals/run.py                                 # 第一关 + 第三关 + 第二关存档判分 + 最近一次第四关结果（缺省种子 42，需先生成）；写 evals/reports/report.html 和 summary.json
+uv run python evals/run.py --notes                         # 先调用模型重新生成第二关存档（微基准 + 所选种子的备注，逐条缓存、可续跑，消耗作者额度）
+uv run python evals/run.py --contracts [--cases C1,C3]     # 先跑第四关 10 条契约用例（每条一轮完整宿主会话，消耗作者额度）；结果存 evals/reports/contracts.json
+uv run python evals/run.py --seeds 42,101,202,303          # 四个种子全量报告；留出种子须在 F2 冻结提交之后才生成
 "$CLAUDE_BIN" plugin validate kit/resto-replenishment-expert   # 校验套件清单和技能 frontmatter；结果为通过，另有不影响结果的提示
 "$CLAUDE_BIN" plugin validate kit                              # 校验本地插件市场清单；结果为通过，另有不影响结果的提示
 "$CLAUDE_BIN" --plugin-dir kit/resto-replenishment-expert plugin details resto-replenishment-expert   # 实际加载技能包，确认 3 个技能

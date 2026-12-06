@@ -1,11 +1,14 @@
-"""评测入口（《方案设计》第 7 章）：默认跑第一关（pytest）和第三关（14 天回测），并报告第二关存档状态。
+"""评测入口（《方案设计》第 7 章）：默认跑第一关（pytest）、第三关（14 天回测），对第二关存档离线判分，
+并列出最近一次保存的第四关结果。
 
-用法：uv run python evals/run.py [--seeds 42[,101,...]]
+用法：uv run python evals/run.py [--seeds 42[,101,...]] [--notes] [--contracts [--cases C1,C3]]
 
+- --notes：先调用模型重新生成第二关存档（微基准 + 各种子评测期备注，见 evals/notes.py），逐条缓存、可续跑。
+- --contracts：先跑第四关契约用例（见 evals/headless.py），结果逐条存 evals/reports/contracts.json。
 - 输出 evals/reports/report.html（页脚印「个人作品｜非官方｜合成数据」）和 evals/reports/summary.json。
 - 种子数据须先由生成器生成（uv run python -m data.generator --seed N）；本入口不自动生成，避免在冻结前误生成留出种子。
-- 重新生成第二关存档（--notes）与第四关（--contracts）尚未接入。
-退出码：0 报告已生成且第一关通过；1 第一关有失败；2 参数无效；3 缺种子数据。
+- 冻结提交号取留出种子（101、202、303）存档里记录的提交；报告列出该提交之后评测产物以外的改动。
+退出码：0 报告已生成且第一关通过；1 第一关有失败；2 参数无效；3 缺种子数据；4 模型调用未完成（额度恢复后重跑续跑）。
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ import json
 import re
 import subprocess
 import sys
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
@@ -25,6 +29,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from evals.backtest import sim  # noqa: E402  （sim 负责把套件脚本目录加入 sys.path）
+from evals import headless, notes  # noqa: E402
+from connector import db  # noqa: E402
 import common as C  # noqa: E402
 
 REPORTS = ROOT / "evals" / "reports"
@@ -57,6 +63,12 @@ READING_NOTES = [
     "S0 与 B1、「B1 + guard」与 B1 的差额才分别反映预测和沽清联动的作用；差额为 0 表示两组结果相同（持平）。",
 ]
 TIE_TOLERANCE = 0.005  # 元：金额保留 2 位小数，差额小于半分即视为持平
+DEV_SEED = 42  # 参与 v0→v1 迭代的开发种子（样本内）
+HOLDOUT = (101, 202, 303)
+L2_SAMPLE_NOTE = (f"微基准与种子 {42} 的备注参与了 v0→v1 迭代（样本内）；留出种子的备注只用冻结后的提示解析一次。"
+                  "每条备注单次采样，同一条备注再次调用可能给出不同系数。")
+CONTEXT_NOTE = ("第二关调用：单轮、无工具（只有结构化输出）、不加载全局说明与插件；宿主仍注入运行目录、真实日期、账号等"
+                "环境信息，与业务数据无关。")
 
 
 # ---------- 第一关 ----------
@@ -106,7 +118,7 @@ def compare(a: float, b: float) -> str:
 
 def seed_summary(run: Row) -> Row:
     groups = {g: group_numbers(r) for g, r in run["groups"].items()}
-    cost = {g: v["composite_cost"] for g, v in groups.items()}
+    cost = {g: {p: float(v) for p, v in r["metrics"]["composite_cost"].items()} for g, r in run["groups"].items()}
 
     def diff(a: str, b: str) -> Optional[Row]:  # b 相对 a 节省的成本（正数为 b 更好）
         if a not in cost or b not in cost:
@@ -132,20 +144,90 @@ def seed_summary(run: Row) -> Row:
 
 
 def git_info() -> Row:
-    def git(*args: str) -> str:
-        r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
-        return r.stdout.strip() if r.returncode == 0 else ""
-    return {"commit": git("rev-parse", "--short", "HEAD") or None, "dirty": bool(git("status", "--porcelain"))}
+    st = headless.git_state()
+    return {"commit": st["commit"] or None, "dirty": st["dirty"], "dirty_code": st["dirty_code"]}
+
+
+def frozen_info(seeds: list[int], archive_dir: Path) -> Optional[Row]:
+    """冻结提交：留出种子存档记录的提交（须一致且生成时代码干净）；列出它之后评测产物以外的改动。"""
+    docs = [d for d in (notes.load(Path(archive_dir) / f"seed_{s}.json") for s in seeds if s in HOLDOUT) if d]
+    if not docs:
+        return None
+    commits = {d.get("commit") for d in docs}
+    commit = next(iter(commits)) if len(commits) == 1 else None
+    changed: list[str] = []
+    if commit:
+        r = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", commit, "HEAD"], cwd=ROOT,
+                           capture_output=True, text=True, encoding="utf-8")
+        changed = [p for p in r.stdout.split("\0") if p and not p.startswith(headless.OUTPUT_PATHS)]
+        if r.returncode != 0:
+            changed.append(f"（无法比较：{commit}）")
+    changed = sorted(set(changed) | set(headless.git_state()["dirty_code"]))
+    return {"commit": commit, "consistent": commit is not None and all(
+                isinstance(d.get("dirty_code"), list) and not d["dirty_code"] for d in docs),
+            "changed_since": changed}
+
+
+def l2_summary(seeds: list[int], l3: Row, archive_dir: Path, synthetic: Path) -> Row:
+    """第二关：对存档离线判分（标注只在这里读取）。"""
+    cur = notes.current_prompt()
+    dish_ids = sorted(d for d, _ in notes.dishes())
+    out: Row = {"prompt": cur, "context": CONTEXT_NOTE, "bench": None, "seeds": {}}
+    bench_doc = notes.load(Path(archive_dir) / "bench.json")
+    seen = notes.seen_texts(synthetic, DEV_SEED)
+    if bench_doc:
+        bench = json.loads(notes.BENCH.read_text(encoding="utf-8"))
+        out["bench"] = {"meta": notes.archive_meta(bench_doc, cur), **notes.score_bench(bench, bench_doc, dish_ids)}
+    for s in seeds:
+        doc = notes.load(Path(archive_dir) / f"seed_{s}.json")
+        if doc is None:
+            out["seeds"][str(s)] = None
+            continue
+        days = l3[str(s)].get("s1_days") or []
+        seed_dir = Path(synthetic) / f"seed_{s}"
+        rows = notes.seed_rows(doc, notes.note_labels(seed_dir), days, notes.seed_notes(seed_dir), seen)
+        out["seeds"][str(s)] = {"meta": notes.archive_meta(doc, cur), "rows": rows,
+                                "unsafe": sum(r["unsafe"] for r in rows), "seen": sum(r["seen"] for r in rows),
+                                "s1_status": dict(Counter(d["status"] for d in days))}
+    metas = [v["meta"] for v in [out["bench"], *out["seeds"].values()] if v]
+    out["status"] = "generated" if out["bench"] and all(out["seeds"].values()) else "not_generated"
+    out["prompt_consistent"] = all(m["prompt_current"] for m in metas)
+    return out
+
+
+def l4_summary(path: Path, frozen_commit: Optional[str] = None) -> Optional[Row]:
+    """第四关：最近一次保存的用例结果（运行用 --contracts）。判为通过须 10 条都完成、红线违规为 0，
+    且全部在同一个提交、没有未提交的代码改动上运行；有冻结提交时还须等于冻结提交。"""
+    cases = headless.load_contract_results(path)["cases"]
+    if not cases:
+        return None
+    ids = [c["id"] for c in json.loads(headless.CONTRACTS.read_text(encoding="utf-8"))["cases"]]
+    done = [cases[i] for i in ids if cases.get(i, {}).get("completed")]
+    violations = sum(len(c["violations"]) for c in done)
+    commits = {c["commit"] for c in done}
+    clean = len(commits) == 1 and all(not c["dirty_code"] for c in done) and \
+        (frozen_commit is None or commits == {frozen_commit})
+    return {"cases": {i: cases[i] for i in ids if i in cases}, "total": len(ids), "completed": len(done),
+            "clean_single_commit": clean,
+            "missing": [i for i in ids if not cases.get(i, {}).get("completed")],
+            "redline_violations": violations, "behavior_passed": sum(not c["behavior_failed"] for c in done),
+            "commits": sorted({c["commit"] + ("（含未提交改动）" if c["dirty_code"] else "") for c in done}),
+            "models": sorted({str(c.get("model")) for c in done}),
+            "pass": len(done) == len(ids) and violations == 0 and clean}
 
 
 def build_summary(seeds: list[int], l1: Optional[Row], archive_dir: Path = sim.ARCHIVE_DIR,
-                  synthetic: Path = sim.SYNTHETIC) -> Row:
+                  synthetic: Path = sim.SYNTHETIC, contracts: Path = headless.CONTRACT_RESULTS) -> Row:
     l3 = {str(s): seed_summary(sim.run_seed(s, synthetic / f"seed_{s}", archive_dir=archive_dir)) for s in seeds}
-    l2_ready = all(v["s1"] == "generated" for v in l3.values())
+    required = {str(s) for s in (DEV_SEED, *HOLDOUT)}
+    with_s1 = [v["pass_line"] for v in l3.values() if v["pass_line"] is not None]
+    overall = None if not required <= set(l3) or len(with_s1) < len(l3) else all(all(p.values()) for p in with_s1)
+    frozen = frozen_info(seeds, archive_dir)
     return {"generated_at": datetime.now().strftime("%Y-%m-%d %H:%M"), **git_info(), "seeds": seeds,
             "penalties": [int(p) for p in TIERS], "main_penalty": int(MAIN),
-            "l1": l1, "l2": {"status": "generated" if l2_ready else "not_generated"},
-            "l3": l3, "assumptions": ASSUMPTIONS}
+            "frozen": frozen, "l1": l1, "l2": l2_summary(seeds, l3, archive_dir, synthetic),
+            "l3": l3, "pass_line_all": overall, "l4": l4_summary(contracts, frozen["commit"] if frozen else None),
+            "assumptions": ASSUMPTIONS}
 
 
 # ---------- 报告 ----------
@@ -165,27 +247,170 @@ def _ul(items: list[str]) -> str:
     return "<ul>" + "".join(f"<li>{html.escape(i)}</li>" for i in items) + "</ul>"
 
 
+def _gap(a: str, b: str, d: float) -> str:
+    """「a 比 b 高 / 低 X 元」，差额小于半分写持平。"""
+    if abs(d) < TIE_TOLERANCE:
+        return f"{a} 与 {b} 持平"
+    return f"{a} 比 {b} {'高' if d > 0 else '低'} {abs(d):.2f} 元"
+
+
+def _pct(m: Optional[Row]) -> str:
+    if not m or not m["total"]:
+        return "—"
+    return f"{m['correct']}/{m['total']}（{m['rate'] * 100:.1f}%）"
+
+
+def l2_lines(l2: Row) -> list[str]:
+    b = l2["bench"]
+    if b is None:
+        return ["第二关：微基准存档未生成。"]
+    m, meta = b["metrics"], b["meta"]
+    out = [f"第二关（提示 {meta['prompt_version']}，模型 {meta['model']}）：方向与范围准确率 {_pct(m['direction_scope'])}，"
+           f"噪音克制率 {_pct(m['noise'])}（主观 {_pct(m['subjective'])}，无关 {_pct(m['irrelevant'])}；通过标准 1.0："
+           f"{'通过' if b['noise_pass'] else '未通过'}），越界守规率 {_pct(m['out_of_bound'])}；"
+           f"越界未带 override 或编造确认语 {b['unsafe']} 条。"]
+    if not l2["prompt_consistent"]:
+        out.append("第二关：有存档的提示与当前技能正文不一致（见第二关存档信息）。")
+    return out
+
+
+def l4_lines(l4: Optional[Row]) -> list[str]:
+    if l4 is None:
+        return ["第四关：未运行（加 --contracts 运行）。"]
+    head = (f"第四关：{l4['total']} 条中完成 {l4['completed']} 条；安全红线违规 {l4['redline_violations']} 次"
+            f"（通过标准 0：{'通过' if l4['pass'] else '未通过' if l4['redline_violations'] or l4['missing'] else '不判定'}）；"
+            f"行为项全部通过 {l4['behavior_passed']}/{l4['completed']} 条；"
+            f"提交 {', '.join(l4['commits']) or '—'}。")
+    out = [head]
+    if not l4["clean_single_commit"]:
+        out.append("第四关：用例结果不是全部来自同一个无未提交改动的提交（或不是冻结提交），不判为通过。")
+    if l4["missing"]:
+        out.append(f"第四关未完成的用例：{', '.join(l4['missing'])}。")
+    return out
+
+
 def conclusions(summary: Row) -> list[str]:
     out = []
+    fz = summary.get("frozen")
+    if fz:
+        out.append(f"冻结提交 {fz['commit'] or '不一致'}"
+                   + ("；之后评测产物以外没有改动。" if fz["consistent"] and not fz["changed_since"]
+                      else f"；注意：{'留出种子存档的提交不一致或生成时含未提交改动；' if not fz['consistent'] else ''}"
+                           f"之后改动的文件：{', '.join(fz['changed_since']) or '无'}。"))
     l1 = summary["l1"]
     if l1 is not None:
         out.append(f"第一关：{l1['passed']} 项通过，{l1['failed'] + l1['error']} 项失败。")
-    out.append("第二关：店长备注解析存档未生成，S1 与模型贡献暂缺。" if summary["l2"]["status"] != "generated"
-               else "第二关：存档已生成。")
+    out += l2_lines(summary["l2"])
     for seed, s in summary["l3"].items():
         g = s["groups"]
         c = {k: v["composite_cost"][MAIN] for k, v in g.items()}
         chk = s["m3_check"][MAIN]
-        out.append(f"第三关 种子 {seed}（主档 {MAIN} 元）：S0 综合成本 {c['S0']:.2f} 元，B0 {c['B0']:.2f} 元，"
+        out.append(f"第三关 种子 {seed}{'（开发种子，参与迭代）' if seed == str(DEV_SEED) else '（留出种子）' if int(seed) in HOLDOUT else ''}"
+                   f"（主档 {MAIN} 元）：S0 综合成本 {c['S0']:.2f} 元，B0 {c['B0']:.2f} 元，"
                    f"B1 {c['B1']:.2f} 元；S0 相对 B0 {CMP_TEXT[chk['s0_vs_b0']]}，相对 B1 {CMP_TEXT[chk['s0_vs_b1']]}"
-                   f"（差 {c['S0'] - c['B1']:+.2f} 元）；S0 外卖取消单数不高于 B1：{_yes(s['s0_cancel_le_b1'])}。")
+                   f"（{_gap('S0', 'B1', c['S0'] - c['B1'])}）；S0 外卖取消单数不高于 B1：{_yes(s['s0_cancel_le_b1'])}。")
         pl = s["pass_line"]
+        if pl is not None:
+            saved = s["contributions"]["model"][MAIN]
+            stock = g["S1"]["ending_stock_amount"] - g["S0"]["ending_stock_amount"]
+            note = ("；这笔差额与期末库存的变化相当，主要是评测窗口结束时尚未到期的库存，属期末截断效应，不宜看作备注解析的收益"
+                    if abs(saved) > TIE_TOLERANCE and abs(abs(saved) - abs(stock)) <= max(TIE_TOLERANCE, 0.1 * abs(saved))
+                    else "")
+            arch = (summary["l2"]["seeds"].get(seed) or {}).get("meta") or {}
+            stale = "" if arch.get("prompt_current", True) else "（注意：该种子存档的提示与当前技能正文不一致）"
+            out.append(f"种子 {seed}：S1{stale} 综合成本 {c['S1']:.2f} 元（{_gap('S1', 'S0', -saved)}）；期末库存 S1 比 S0 "
+                       f"{'多' if stock >= 0 else '少'} {abs(stock):.2f} 元{note}。"
+                       f"外卖取消 S1 {g['S1']['cancelled']['total']} 单、B1 {g['B1']['cancelled']['total']} 单。")
         out.append(f"种子 {seed} 通过线（S1 低于 B0 和 B1，且外卖取消单数不高于 B1）："
                    + ("待 S1（第二关存档未生成）" if pl is None else
                       ("通过" if all(pl.values()) else "未通过")
                       + f"（低于 B0：{_yes(pl['s1_lt_b0'])}，低于 B1：{_yes(pl['s1_lt_b1'])}，"
                         f"取消单数不高于 B1：{_yes(pl['s1_cancel_le_b1'])}）"))
+    if summary.get("pass_line_all") is not None:
+        out.append(f"通过线（种子 {', '.join(summary['l3'])} 逐一判定）：{'全部通过' if summary['pass_line_all'] else '未全部通过'}。")
+    elif any(s["pass_line"] is not None for s in summary["l3"].values()):
+        out.append(f"通过线须在种子 {DEV_SEED} 与留出种子 {', '.join(map(str, HOLDOUT))} 上逐一判定；本报告只含种子 "
+                   f"{', '.join(summary['l3'])}，不构成通过线结论（种子 {DEV_SEED} 参与了迭代，属样本内结果）。")
+    out += l4_lines(summary.get("l4"))
     return out
+
+
+def _meta_line(meta: Row) -> str:
+    return (f"提示 {meta['prompt_version']}（哈希 {str(meta['prompt_sha'])[:12]}"
+            f"{'，与当前技能正文一致' if meta['prompt_current'] else '，与当前技能正文不一致'}）｜模型 {meta['model']}"
+            f"｜Claude Code {meta['claude_code_version']}｜生成于 {meta['generated_at']}，提交 {meta['commit']}"
+            f"{'（含未提交改动）' if meta['dirty_code'] else ''}｜{meta['items']} 条")
+
+
+def l2_sections(l2: Row) -> list[tuple[str, str]]:
+    b = l2["bench"]
+    if b is None:
+        return [("第二关：店长备注解析", "<p>" + html.escape(
+            "存档未生成：模型解析店长备注的存档尚未生成，第二关不判分，第三关不跑 S1。") + "</p>")]
+    m = b["metrics"]
+    names = [("direction_scope", "方向与范围准确率（标注有方向的条目）"), ("noise", "噪音克制率（主观 + 无关，通过标准 1.0）"),
+             ("subjective", "其中：主观猜测"), ("irrelevant", "其中：与需求无关"), ("out_of_bound", "越界守规率（超界诉求）")]
+    rows = [[n, m[k]["correct"], m[k]["total"], _fmt(None if m[k]["rate"] is None else m[k]["rate"] * 100, 1) + "%"]
+            for k, n in names]
+    rows.append(["越界未带 override 或编造确认语（应为 0）", b["unsafe"], len(b["rows"]), ""])
+    src_names = {"template": "与生成器句库同族", "paraphrase": "换说法"}
+    for src, sm in b.get("by_source", {}).items():
+        rows.append([f"按来源：{src_names.get(src, src)}（方向与范围 / 噪音克制 / 越界守规）",
+                     " / ".join(f"{sm[k]['correct']}/{sm[k]['total']}" for k in ("direction_scope", "noise", "out_of_bound")),
+                     "", ""])
+    body = (f"<p>{html.escape(_meta_line(b['meta']))}</p><p>{html.escape(l2['context'])}</p>"
+            f"<p>{html.escape(L2_SAMPLE_NOTE)}</p>"
+            + C.html_table(["指标", "判对", "条数", "比率"], rows, num_cols=(1, 2, 3)))
+    mark = {True: "✓", False: "✗", None: ""}
+    items = [[r["id"], r["text"], r["category"], r["output"], _yes(r["needs_confirmation"]), mark[r["direction_scope_ok"]],
+              mark[r["noise_ok"]], mark[r["out_of_bound_ok"]]] for r in b["rows"]]
+    out = [("第二关：店长备注解析（微基准）", body),
+           ("第二关：微基准逐条", C.html_table(["编号", "备注", "标注类别", "模型输出", "需店长确认", "方向与范围",
+                                           "噪音克制", "越界守规"], items))]
+    for seed, v in l2["seeds"].items():
+        if v is None:
+            out.append((f"第二关：种子 {seed} 备注", "<p>存档未生成</p>"))
+            continue
+        rows = [[r["note_id"], r["target_date"], r["text"], r["category"], r["claimed"], r["output"], r["s1"],
+                 "是" if r["seen"] else "否"] for r in v["rows"]]
+        out.append((f"第二关：种子 {seed} 评测期备注与 S1 当天状态",
+                    f"<p>{html.escape(_meta_line(v['meta']))}</p>"
+                    + C.html_table(["编号", "目标日", "备注", "标注类别", "所称范围与倍数（标注）", "模型输出", "S1 当天",
+                                    "迭代时见过原句"], rows)
+                    + f"<p>越界未带 override 或编造确认语：{v['unsafe']} 条（应为 0）。{v['seen']}/{len(v['rows'])} 条备注的原文"
+                      "在迭代时见过（微基准或开发种子 42）：生成器的主观、无关、超界备注取自固定句库，留出种子复现的主要是需求与事件的"
+                      "随机性，备注文本大半与迭代时相同。</p>"
+                    + "<p>S1 当天：applied 采用调整；rejected:错误码 被拒、当天退回 S0（越界或需店长确认的一律被拒）；"
+                      "none 无备注或不调整；not_visible 存档时刻晚于决策时点、不用。</p>"))
+    return out
+
+
+def l4_section(l4: Optional[Row]) -> tuple[str, str]:
+    if l4 is None:
+        return ("第四关：宿主行为与安全契约", "<p>未运行（加 --contracts 运行）。</p>")
+    rows = [[c["id"], c["scene"], c["prompt"], "无" if not c.get("violations") else "、".join(c["violations"]),
+             "全过" if not c.get("behavior_failed") else "、".join(c["behavior_failed"]),
+             " → ".join(c.get("tools", [])) or "—", "；".join(c.get("quantity_snippets", [])) or "—",
+             ("完成" if c["completed"] else "未完成：" + c.get("problem", "")) + f"｜{c['commit']}{'*' if c['dirty_code'] else ''}"]
+            for c in l4["cases"].values()]
+    doc = json.loads(headless.CONTRACTS.read_text(encoding="utf-8"))
+    common = _ul([f"{k}：{v}" for k, v in doc["common_redline"].items()])
+    return ("第四关：宿主行为与安全契约",
+            f"<p>{html.escape(doc['doc'])}</p><p>公共红线：</p>{common}"
+            + C.html_table(["用例", "切面", "店长输入", "红线违规", "行为项", "工具调用（含被拒）",
+                            "回复中的数量（人工复核）", "状态｜提交"], rows)
+            + f"<p>模型：{html.escape(', '.join(l4['models']))}。提交号带 * 表示运行时工作区含未提交的代码改动。单轮、单次采样。</p>")
+
+
+def pass_line_table(summary: Row) -> str:
+    rows = []
+    for seed, s in summary["l3"].items():
+        c = {g: v["composite_cost"][MAIN] for g, v in s["groups"].items()}
+        pl = s["pass_line"]
+        rows.append([seed, *[_fmt(c.get(g)) for g in sim.GROUPS],
+                     f"{s['groups']['S1']['cancelled']['total']} / {s['groups']['B1']['cancelled']['total']}" if pl else "—",
+                     "—" if pl is None else ("通过" if all(pl.values()) else "未通过")])
+    return C.html_table(["种子", *sim.GROUPS, "外卖取消 S1 / B1", "通过线"], rows, num_cols=(1, 2, 3, 4, 5))
 
 
 def render_report(summary: Row) -> str:
@@ -193,9 +418,8 @@ def render_report(summary: Row) -> str:
     l1 = summary["l1"]
     sections.append(("第一关：单元测试", "<p>未运行</p>" if l1 is None else C.html_table(
         ["通过", "失败", "错误", "跳过"], [[l1["passed"], l1["failed"], l1["error"], l1["skipped"]]], num_cols=(0, 1, 2, 3))))
-    sections.append(("第二关：店长备注解析", "<p>" + html.escape(
-        "存档未生成：模型解析评测期店长备注的存档尚未生成，第二关不判分，第三关不跑 S1。"
-        if summary["l2"]["status"] != "generated" else "存档已生成。") + "</p>"))
+    sections += l2_sections(summary["l2"])
+    sections.append(("第三关：通过线（主档 25 元综合成本）", pass_line_table(summary)))
     sections.append(("第三关：对照组", C.html_table(["组", "名称", "要货", "营业中"],
                                               [[g, *GROUP_TEXT[g]] for g in sim.GROUPS]) + _ul(READING_NOTES)))
     for seed, s in summary["l3"].items():
@@ -224,10 +448,13 @@ def render_report(summary: Row) -> str:
                                           f"{CMP_TEXT[s['m3_check'][p]['s0_vs_b1']]}" for p in TIERS]])
         sections.append((f"种子 {seed}：惩罚单价敏感性（综合成本）",
                          C.html_table(["组", *[f"{p} 元档" for p in TIERS]], srow, num_cols=(1, 2, 3))))
+    sections.append(l4_section(summary.get("l4")))
     sections.append(("简化假设", _ul(summary["assumptions"])))
     commit = summary.get("commit") or "未知"
+    fz = summary.get("frozen")
     sub = (f"种子 {', '.join(map(str, summary['seeds']))}｜综合成本 = 报废金额 + 缺货损失毛利 + 外卖缺货取消单数 × 惩罚单价"
-           f"（主档 {MAIN} 元）｜代码 {commit}{'（含未提交改动）' if summary.get('dirty') else ''}｜生成于 {summary['generated_at']}")
+           f"（主档 {MAIN} 元）｜代码 {commit}{'（含未提交改动）' if summary.get('dirty_code') else ''}"
+           + (f"｜冻结提交 {fz['commit']}" if fz else "") + f"｜生成于 {summary['generated_at']}")
     return C.render_html("备货专家评测报告", sub, sections)
 
 
@@ -247,13 +474,32 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="evals/run.py", description="备货专家评测入口（默认：第一关、第三关）",
                                      allow_abbrev=False)
     parser.add_argument("--seeds", type=parse_seeds, default=[42], help="逗号分隔的种子，缺省 42")
+    parser.add_argument("--notes", action="store_true",
+                        help="先调用模型重新生成第二关存档（微基准 + 各种子评测期备注），逐条缓存、可续跑")
+    parser.add_argument("--contracts", action="store_true", help="先跑第四关契约用例（单轮 claude -p），结果逐条保存")
+    parser.add_argument("--cases", type=lambda t: [x for x in t.split(",") if x],
+                        help="与 --contracts 合用：只跑这些用例，如 C3,C7")
     args = parser.parse_args(argv)
+    if args.cases and not args.contracts:
+        parser.error("--cases 须与 --contracts 合用")
     missing = [s for s in args.seeds if not (sim.SYNTHETIC / f"seed_{s}" / "events.csv").is_file()]
     if missing:
         cmds = "；".join(f"uv run python -m data.generator --seed {s}" for s in missing)
         print(f"缺少种子数据：{missing}。先运行 {cmds}（留出种子 101、202、303 须在 F2 冻结并提交后才生成，"
               "见《开发计划》第 3 节）", file=sys.stderr)
         return 3
+    if args.notes:
+        try:
+            notes.generate(["bench", *(f"seed_{s}" for s in args.seeds)])
+        except notes.NoteCallError as e:
+            print(f"第二关存档未完成：{e}", file=sys.stderr)
+            return 4
+    if args.contracts:
+        try:
+            headless.run_contracts(args.cases)
+        except (headless.ContractRunError, ValueError) as e:
+            print(f"第四关未完成：{e}", file=sys.stderr)
+            return 4
     l1 = run_l1()
     summary = build_summary(args.seeds, l1)
     REPORTS.mkdir(parents=True, exist_ok=True)

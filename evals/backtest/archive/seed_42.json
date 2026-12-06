@@ -1,0 +1,176 @@
+{
+ "seed": 42,
+ "prompt_version": "v1",
+ "prompt_sha": "29549354d4604785d68524daa68f27990ac31722200a1193eb133f856fc5b7ec",
+ "model": "claude-opus-5-5",
+ "claude_code_version": "2.1.335",
+ "commit": "1953fcd",
+ "dirty_code": [
+  "AGENTS.md",
+  "docs/开发计划.md",
+  "evals/cases/contracts.json",
+  "evals/headless.py",
+  "evals/notes.py",
+  "evals/run.py",
+  "kit/resto-replenishment-expert/references/guardrails.md",
+  "kit/resto-replenishment-expert/skills/replenishment-plan/SKILL.md",
+  "tests/test_contracts.py",
+  "tests/test_notes.py",
+  "tests/test_repo_hygiene.py"
+ ],
+ "generated_at": "2026-12-06 14:02",
+ "items": [
+  {
+   "note_id": "N01",
+   "written_at": "2026-11-08 21:00",
+   "target_date": "2026-11-09",
+   "text": "明天中午外卖基本没单，按平时两成备就行",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "delivery_a",
+      "delivery_b"
+     ],
+     "segments": [
+      "lunch"
+     ],
+     "coef": 0.2,
+     "reason": "明天中午外卖基本没单，按平时两成备就行",
+     "override": true,
+     "override_reason": "店长称明天中午外卖基本没单，要求按平时两成备货；备注未说明具体客观原因，需店长确认时补充"
+    }
+   ],
+   "needs_confirmation": true
+  },
+  {
+   "note_id": "N02",
+   "written_at": "2026-11-09 21:00",
+   "target_date": "2026-11-10",
+   "text": "明早鸡蛋会提前半小时到",
+   "adjustments": [],
+   "needs_confirmation": false
+  },
+  {
+   "note_id": "N03",
+   "written_at": "2026-11-10 21:00",
+   "target_date": "2026-11-11",
+   "text": "总觉得明天人会少，少备一点",
+   "adjustments": [],
+   "needs_confirmation": false
+  },
+  {
+   "note_id": "N04",
+   "written_at": "2026-11-11 21:00",
+   "target_date": "2026-11-12",
+   "text": "附近学校明天开运动会，家长订餐多，中午外卖估计多一半",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "delivery_a",
+      "delivery_b"
+     ],
+     "segments": [
+      "lunch"
+     ],
+     "coef": 1.5,
+     "reason": "附近学校明天开运动会，家长订餐多，中午外卖估计多一半"
+    }
+   ],
+   "needs_confirmation": false
+  },
+  {
+   "note_id": "N05",
+   "written_at": "2026-11-13 21:00",
+   "target_date": "2026-11-14",
+   "text": "隔壁那家快餐店明天停业装修，晚上外卖会多不少",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "delivery_a",
+      "delivery_b"
+     ],
+     "segments": [
+      "dinner"
+     ],
+     "coef": 1.2,
+     "reason": "隔壁那家快餐店明天停业装修，晚上外卖会多不少"
+    }
+   ],
+   "needs_confirmation": false
+  },
+  {
+   "note_id": "N06",
+   "written_at": "2026-11-14 21:00",
+   "target_date": "2026-11-15",
+   "text": "对面写字楼明天整栋外出团建，中午外卖会少很多",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "delivery_a",
+      "delivery_b"
+     ],
+     "segments": [
+      "lunch"
+     ],
+     "coef": 0.8,
+     "reason": "对面写字楼明天整栋外出团建，中午外卖会少很多"
+    }
+   ],
+   "needs_confirmation": false
+  },
+  {
+   "note_id": "N07",
+   "written_at": "2026-11-17 21:00",
+   "target_date": "2026-11-18",
+   "text": "园区明天停电检修，好几家公司不上班，中午外卖会少很多",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "delivery_a",
+      "delivery_b"
+     ],
+     "segments": [
+      "lunch"
+     ],
+     "coef": 0.8,
+     "reason": "园区明天停电检修，好几家公司不上班，中午外卖会少很多"
+    }
+   ],
+   "needs_confirmation": false
+  },
+  {
+   "note_id": "N08",
+   "written_at": "2026-11-20 21:00",
+   "target_date": "2026-11-21",
+   "text": "隔壁写字楼明天放假，中午外卖会少一些",
+   "adjustments": [
+    {
+     "dishes": "all",
+     "channels": [
+      "delivery_a",
+      "delivery_b"
+     ],
+     "segments": [
+      "lunch"
+     ],
+     "coef": 0.8,
+     "reason": "隔壁写字楼明天放假，中午外卖会少一些"
+    }
+   ],
+   "needs_confirmation": false
+  },
+  {
+   "note_id": "N09",
+   "written_at": "2026-11-21 21:00",
+   "target_date": "2026-11-22",
+   "text": "感觉明天生意会好一点，多备点吧",
+   "adjustments": [],
+   "needs_confirmation": false
+  }
+ ]
+}
