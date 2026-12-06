@@ -130,3 +130,30 @@ def test_pass_line_needs_dev_and_holdout_seeds_and_ties_use_raw_costs(synth, tmp
                             "order_amount": 0.0, "ending_stock_amount": 0.0, "sold": 0, "lost": 0, "guard_actions": 0,
                             "stockout_episodes": 0, "s1_days": []}
     assert evalrun.seed_summary(run)["pass_line"]["s1_lt_b1"] is False  # 差 0.0002 元：持平，不算低于
+
+
+def _groups(s0: tuple, s1: tuple) -> dict:
+    """(综合成本主档, 报废金额, 期末库存金额)。"""
+    return {g: {"composite_cost": {evalrun.MAIN: c}, "waste_amount": w, "ending_stock_amount": st}
+            for g, (c, w, st) in (("S0", s0), ("S1", s1))}
+
+
+@pytest.mark.parametrize("s0, s1, expect", [
+    # 种子 42：差额全部是报废，期末库存反向多出同样金额 → 截断，S1 更低，不算收益
+    ((275.57, 189.97, 629.61), (247.97, 162.37, 657.21), "收益"),
+    # 种子 303：S1 更高来自缺货（报废反而少），期末库存的差只是金额接近 → 不是截断
+    ((635.27, 159.07, 1094.55), (706.87, 157.87, 1019.95), None),
+    # 种子 101、202：差额主要来自缺货 → 不是截断
+    ((762.44, 52.54, 471.05), (891.84, 68.54, 657.38), None),
+    ((1238.71, 569.51, 644.53), (1340.31, 555.11, 593.85), None),
+    # 反向截断：S1 多报废 30 元、期末库存少 30 元 → 截断，S1 更高，不算损失
+    ((300.0, 100.0, 500.0), (330.0, 130.0, 470.0), "损失"),
+    # 持平：不加说明
+    ((300.0, 100.0, 500.0), (300.0, 100.0, 520.0), None),
+])
+def test_truncation_note_requires_waste_offset_by_ending_stock(s0, s1, expect):
+    note = evalrun.truncation_note(_groups(s0, s1))
+    if expect is None:
+        assert note == ""
+    else:
+        assert "期末截断" in note and expect in note

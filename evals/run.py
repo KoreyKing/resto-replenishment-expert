@@ -289,6 +289,19 @@ def l4_lines(l4: Optional[Row]) -> list[str]:
     return out
 
 
+def truncation_note(g: Row) -> str:
+    """S1 与 S0 的综合成本差全部来自报废、且被期末库存的反向变化抵消时，差额是评测窗口结束时尚未到期的库存
+    （期末截断，主指标不计期末库存），加一句说明；差额来自缺货等其他环节时不加。"""
+    d_cost = g["S1"]["composite_cost"][MAIN] - g["S0"]["composite_cost"][MAIN]
+    d_waste = g["S1"]["waste_amount"] - g["S0"]["waste_amount"]
+    d_stock = g["S1"]["ending_stock_amount"] - g["S0"]["ending_stock_amount"]
+    tol = max(TIE_TOLERANCE, 0.1 * abs(d_cost))
+    if abs(d_cost) <= TIE_TOLERANCE or abs(d_cost - d_waste) > tol or abs(d_waste + d_stock) > tol:
+        return ""
+    return ("；这笔差额主要来自报废，并被期末库存的反向变化抵消，主要是评测窗口结束时尚未到期的库存，属期末截断效应，"
+            f"不宜看作备注解析{'的收益' if d_cost < 0 else '带来的损失'}")
+
+
 def conclusions(summary: Row) -> list[str]:
     out = []
     fz = summary.get("frozen")
@@ -313,9 +326,7 @@ def conclusions(summary: Row) -> list[str]:
         if pl is not None:
             saved = s["contributions"]["model"][MAIN]
             stock = g["S1"]["ending_stock_amount"] - g["S0"]["ending_stock_amount"]
-            note = ("；这笔差额与期末库存的变化相当，主要是评测窗口结束时尚未到期的库存，属期末截断效应，不宜看作备注解析的收益"
-                    if abs(saved) > TIE_TOLERANCE and abs(abs(saved) - abs(stock)) <= max(TIE_TOLERANCE, 0.1 * abs(saved))
-                    else "")
+            note = truncation_note(g)
             arch = (summary["l2"]["seeds"].get(seed) or {}).get("meta") or {}
             stale = "" if arch.get("prompt_current", True) else "（注意：该种子存档的提示与当前技能正文不一致）"
             out.append(f"种子 {seed}：S1{stale} 综合成本 {c['S1']:.2f} 元（{_gap('S1', 'S0', -saved)}）；期末库存 S1 比 S0 "
