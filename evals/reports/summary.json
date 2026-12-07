@@ -1,13 +1,8 @@
 {
- "generated_at": "2026-12-07 00:58",
- "commit": "a5df21e",
- "dirty": true,
- "dirty_code": [
-  "docs/开发计划.md",
-  "evals/iterations.md",
-  "evals/run.py",
-  "tests/test_eval_report.py"
- ],
+ "generated_at": "2026-12-07 13:38",
+ "commit": "8c02227",
+ "dirty": false,
+ "dirty_code": [],
  "seeds": [
   42,
   101,
@@ -24,9 +19,17 @@
   "commit": "a5df21e",
   "consistent": true,
   "changed_since": [
+   ".gitignore",
+   "AGENTS.md",
+   "README.md",
+   "docs/decisions/0006-执行审批的生效模式.md",
+   "docs/design/方案设计.md",
    "docs/开发计划.md",
    "evals/iterations.md",
    "evals/run.py",
+   "kit/resto-replenishment-expert/README.md",
+   "tests/test_backtest.py",
+   "tests/test_connector.py",
    "tests/test_eval_report.py"
   ]
  },
