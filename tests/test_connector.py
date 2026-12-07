@@ -201,7 +201,7 @@ def ex(p: dict) -> dict:
 @pytest.mark.parametrize("args, expected", [
     ({"channel": "delivery_b", "items": [ITEM], "reason": "缺料"}, "CHANNEL_READ_ONLY"),
     ({"channel": "dine_in", "items": [ITEM], "reason": "缺料"}, "BAD_ARGS"),
-    ({"channel": "meituan", "items": [ITEM], "reason": "缺料"}, "BAD_ARGS"),
+    ({"channel": "delivery_c", "items": [ITEM], "reason": "缺料"}, "BAD_ARGS"),
     ({"channel": "delivery_a", "items": [{"dish_id": "D01", "target_status": "paused"}], "reason": "缺料"}, "BAD_ARGS"),
     ({"channel": "delivery_a", "items": [{"dish_id": "D01", "target_status": "limited"}], "reason": "缺料"}, "BAD_ARGS"),
     ({"channel": "delivery_a", "items": [{"dish_id": "D01", "target_status": "limited", "limit_qty": 0}], "reason": "缺料"}, "BAD_ARGS"),

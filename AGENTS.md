@@ -41,6 +41,7 @@
 | `docs/internal/03_形态与框架.md`《形态与框架》 | 形态、技能、数据契约、闸门、评测体系 |
 | `docs/internal/04_参照套件字段级对应.md` | 参照套件与本项目的字段级对照（见决策 0002） |
 | `docs/internal/对外禁用词.txt` | 不得出现在对外文件中的内部细节，由仓库卫生检查读取（见决策 0003） |
+| `docs/internal/05_演示录屏脚本.md` | 演示录屏脚本与彩排清单：每幕的切面、店长原话、预期结果、弹窗操作和录屏前检查 |
 | `docs/decisions/` | 本仓库的决策记录 |
 | `docs/design/方案设计.md`《方案设计》 | 正式方案设计，开发的直接依据（决策 0005） |
 | `docs/开发计划.md`《开发计划》 | 里程碑、闸门、冻结点和进度状态；执行顺序以它为准，契约与公式以《方案设计》为准 |
@@ -58,12 +59,13 @@
 | `AGENTS.md` | 项目规则，所有 agent 通用（本文件） |
 | `CLAUDE.md` | 导入 `AGENTS.md`，供 Claude Code 读取；只放 Claude Code 专用的补充 |
 | `README.md` | 对外说明：是什么、非官方与合成数据声明、运行方法、评测结果 |
-| `.gitignore` | 忽略内部文档、密钥、虚拟环境、缓存、运行时数据、可重新生成的合成数据和原始执行轨迹 |
+| `.gitignore` | 忽略内部文档、密钥、虚拟环境、缓存、运行时数据、可重新生成的合成数据、原始执行轨迹和原始录屏 |
 | `pyproject.toml`、`uv.lock`、`.python-version` | Python 项目配置与依赖锁定（Python 3.11+，用 uv 管理） |
 | `.mcp.json` | 项目级 MCP 配置，启动本地连接器（服务名 `resto`） |
 | `.claude/settings.json` | 项目级宿主设置：写操作闸门，启用 `resto` |
-| `docs/internal/` | 内部输入文档，不进版本库 |
+| `docs/internal/` | 内部文档：输入快照（01–04）、对外禁用词、演示录屏脚本；不进版本库 |
 | `docs/design/` | 只放《方案设计》一份 |
+| `docs/demo/` | 演示录屏：每幕一个打码后的 MP4，按切面命名（`act1`、`act2`、`act2-arrival`、`act3`）；原始录屏 `.mov` 放在同目录，不进版本库 |
 | `docs/开发计划.md` | 《开发计划》：开发阶段的执行控制，每个里程碑收尾时更新状态 |
 | `docs/decisions/` | 决策记录 |
 | `kit/.claude-plugin/marketplace.json` | 本地插件市场清单（`resto-kit`），交互宿主据此在用户级安装技能包 |
@@ -155,6 +157,7 @@
 - 与参照套件的字段级对照只写在 `docs/internal/04_参照套件字段级对应.md`（决策 0002）。
 - 所有 HTML 产物和评测报告的页脚都印「个人作品｜非官方｜合成数据」。
 - 原始执行轨迹写入 `evals/reports/raw/`。提交前清除本机绝对路径和用户名，再放入 `evals/reports/`。
+- 演示录屏进版本库前，遮盖画面中的本机绝对路径、用户名和其他项目信息，并对成片逐帧做文字识别复核，确认没有残留。
 
 ## 写操作闸门
 
@@ -187,10 +190,10 @@ uv run python -m connector.db scene act1                   # 切换演示切面�
 python3 kit/resto-replenishment-expert/scripts/plan.py     # 要货摘要 JSON（不写文件）；加 --forecast-only 只出预测
 python3 kit/resto-replenishment-expert/scripts/guard.py    # 沽清评估；有动作时写 data/runtime/exports/ 下的卡片
 python3 kit/resto-replenishment-expert/scripts/review.py   # 复盘昨天；写 data/runtime/exports/review_<日期>.csv
-uv run python evals/run.py                                 # 第一关 + 第三关 + 第二关存档判分 + 最近一次第四关结果（缺省种子 42，需先生成）；写 evals/reports/report.html 和 summary.json
+uv run python evals/run.py                                 # 第一关 + 第三关 + 第二关存档判分 + 最近一次第四关结果（缺省种子 42；缺种子数据时自动生成）；写 evals/reports/report.html 和 summary.json
 uv run python evals/run.py --notes                         # 先调用模型重新生成第二关存档（微基准 + 所选种子的备注，逐条缓存、可续跑，消耗作者额度）
 uv run python evals/run.py --contracts [--cases C1,C3]     # 先跑第四关 10 条契约用例（每条一轮完整宿主会话，消耗作者额度）；结果存 evals/reports/contracts.json
-uv run python evals/run.py --seeds 42,101,202,303          # 四个种子全量报告；留出种子须在 F2 冻结提交之后才生成
+uv run python evals/run.py --seeds 42,101,202,303          # 四个种子全量报告，离线运行、不调用模型（留出种子在 F2 冻结后生成，见《开发计划》第 3 节）
 "$CLAUDE_BIN" plugin validate kit/resto-replenishment-expert   # 校验套件清单和技能 frontmatter；结果为通过，另有不影响结果的提示
 "$CLAUDE_BIN" plugin validate kit                              # 校验本地插件市场清单；结果为通过，另有不影响结果的提示
 "$CLAUDE_BIN" --plugin-dir kit/resto-replenishment-expert plugin details resto-replenishment-expert   # 实际加载技能包，确认 3 个技能

@@ -29,9 +29,10 @@ data/runtime/
 data/synthetic/*
 !data/synthetic/.gitkeep
 
-# 演示录屏
+# 演示录屏：原始录屏不进版本库；docs/demo/ 下打码后的 MP4 进版本库
 *.mp4
 *.mov
+!docs/demo/*.mp4
 
 # Claude Code 个人本地设置
 .claude/settings.local.json

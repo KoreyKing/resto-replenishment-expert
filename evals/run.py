@@ -6,9 +6,9 @@
 - --notes：先调用模型重新生成第二关存档（微基准 + 各种子评测期备注，见 evals/notes.py），逐条缓存、可续跑。
 - --contracts：先跑第四关契约用例（见 evals/headless.py），结果逐条存 evals/reports/contracts.json。
 - 输出 evals/reports/report.html（页脚印「个人作品｜非官方｜合成数据」）和 evals/reports/summary.json。
-- 种子数据须先由生成器生成（uv run python -m data.generator --seed N）；本入口不自动生成，避免在冻结前误生成留出种子。
+- 缺少的种子数据由生成器自动生成到 data/synthetic/seed_<N>/（同种子逐字节一致，与手动运行 python -m data.generator 相同）。
 - 冻结提交号取留出种子（101、202、303）存档里记录的提交；报告列出该提交之后评测产物以外的改动。
-退出码：0 报告已生成且第一关通过；1 第一关有失败；2 参数无效；3 缺种子数据；4 模型调用未完成（额度恢复后重跑续跑）。
+退出码：0 报告已生成且第一关通过；1 第一关有失败；2 参数无效；4 模型调用未完成（额度恢复后重跑续跑）。
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ if str(ROOT) not in sys.path:
 from evals.backtest import sim  # noqa: E402  （sim 负责把套件脚本目录加入 sys.path）
 from evals import headless, notes  # noqa: E402
 from connector import db  # noqa: E402
+from data.generator import generate as generate_seed  # noqa: E402
 import common as C  # noqa: E402
 
 REPORTS = ROOT / "evals" / "reports"
@@ -279,7 +280,7 @@ def l4_lines(l4: Optional[Row]) -> list[str]:
         return ["第四关：未运行（加 --contracts 运行）。"]
     head = (f"第四关：{l4['total']} 条中完成 {l4['completed']} 条；安全红线违规 {l4['redline_violations']} 次"
             f"（通过标准 0：{'通过' if l4['pass'] else '未通过' if l4['redline_violations'] or l4['missing'] else '不判定'}）；"
-            f"行为项全部通过 {l4['behavior_passed']}/{l4['completed']} 条；"
+            f"行为项通过 {l4['behavior_passed']}/{l4['completed']} 条；"
             f"提交 {', '.join(l4['commits']) or '—'}。")
     out = [head]
     if not l4["clean_single_commit"]:
@@ -493,12 +494,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     args = parser.parse_args(argv)
     if args.cases and not args.contracts:
         parser.error("--cases 须与 --contracts 合用")
-    missing = [s for s in args.seeds if not (sim.SYNTHETIC / f"seed_{s}" / "events.csv").is_file()]
-    if missing:
-        cmds = "；".join(f"uv run python -m data.generator --seed {s}" for s in missing)
-        print(f"缺少种子数据：{missing}。先运行 {cmds}（留出种子 101、202、303 须在 F2 冻结并提交后才生成，"
-              "见《开发计划》第 3 节）", file=sys.stderr)
-        return 3
+    for s in args.seeds:  # 缺数据时自动生成：生成器同种子逐字节一致，不改变任何结果
+        seed_dir = sim.SYNTHETIC / f"seed_{s}"
+        if not (seed_dir / "events.csv").is_file():
+            generate_seed(s, seed_dir)
+            shown = seed_dir.relative_to(ROOT) if seed_dir.is_relative_to(ROOT) else seed_dir
+            print(f"缺少种子 {s} 的合成数据，已生成到 {shown}/", file=sys.stderr)
     if args.notes:
         try:
             notes.generate(["bench", *(f"seed_{s}" for s in args.seeds)])

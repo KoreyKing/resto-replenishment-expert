@@ -837,6 +837,7 @@ def test_run_pytest_counts():
 
 def test_run_main_exit_codes(synth42, tmp_path, monkeypatch):
     import evals.run as evalrun
+    from data.generator import generate
 
     real = evalrun.build_summary
     monkeypatch.setattr(evalrun, "REPORTS", tmp_path / "reports")
@@ -848,7 +849,12 @@ def test_run_main_exit_codes(synth42, tmp_path, monkeypatch):
     assert (tmp_path / "reports" / "report.html").is_file() and (tmp_path / "reports" / "summary.json").is_file()
     monkeypatch.setattr(evalrun, "run_l1", lambda: {"ok": True, "passed": 2, "failed": 0, "error": 0, "skipped": 0})
     assert evalrun.main([]) == 0
-    assert evalrun.main(["--seeds", "7"]) == 3 and not (synth42 / "seed_7").exists()  # 缺种子：报错，不自动生成
+    assert evalrun.main(["--seeds", "7"]) == 0  # 缺种子：自动生成后出报告
+    ref = generate(7, tmp_path / "ref_7")
+    files = sorted(f.name for f in ref.iterdir())
+    assert files and files == sorted(f.name for f in (synth42 / "seed_7").iterdir())
+    for name in files:  # 与直接运行生成器逐字节一致
+        assert (synth42 / "seed_7" / name).read_bytes() == (ref / name).read_bytes(), name
     for bad in ("42,42", "abc"):
         with pytest.raises(SystemExit) as e:
             evalrun.main(["--seeds", bad])
