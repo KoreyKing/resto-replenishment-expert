@@ -61,7 +61,7 @@ claude plugin uninstall resto-replenishment-expert@resto-kit
 claude plugin marketplace remove resto-kit
 ```
 
-本地 MCP 连接器启动、预设演示场景切换及宿主会话权限模式要求，详见仓库根目录 `README.md` 的「快速复现与交互演示指南」。
+本地 MCP 连接器启动、预设演示场景切换及宿主会话权限模式要求，详见仓库根目录 `README.md` 的「快速复现、交互演示与仓库结构」。
 
 ### 运行依赖
 
