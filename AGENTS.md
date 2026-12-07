@@ -59,6 +59,7 @@
 | `AGENTS.md` | 项目规则，所有 agent 通用（本文件） |
 | `CLAUDE.md` | 导入 `AGENTS.md`，供 Claude Code 读取；只放 Claude Code 专用的补充 |
 | `README.md` | 对外说明：是什么、非官方与合成数据声明、运行方法、评测结果 |
+| `LICENSE` | MIT 许可证 |
 | `.gitignore` | 忽略内部文档、密钥、虚拟环境、缓存、运行时数据、可重新生成的合成数据、原始执行轨迹和原始录屏 |
 | `pyproject.toml`、`uv.lock`、`.python-version` | Python 项目配置与依赖锁定（Python 3.11+，用 uv 管理） |
 | `.mcp.json` | 项目级 MCP 配置，启动本地连接器（服务名 `resto`） |
